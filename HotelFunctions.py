@@ -133,6 +133,19 @@ def findRoom(rooms, roomNum):
 
 
 # ---------------------------------------------------------------
+# Room status codes
+# ---------------------------------------------------------------
+
+def countSellableRooms(rooms):
+    # Every room except the ones that are out of order
+    count = 0
+    for room in rooms:
+        if room[3] != "OOO":
+            count = count + 1
+    return count
+
+
+# ---------------------------------------------------------------
 # Availability
 # ---------------------------------------------------------------
 
@@ -165,5 +178,191 @@ def getAvailableRooms(rooms, bookings, checkIn, checkOut):
         if room[3] != "OOO" and isAvailable(bookings, room[0], checkIn, checkOut):
             available.append(room)
     return available
+
+
+# ---------------------------------------------------------------
+# Occupancy, nights, and pricing
+# ---------------------------------------------------------------
+
+def getTonightStays(rooms, bookings, businessDate):
+    # Positions of the bookings staying the night of businessDate:
+    #   checkIn <= businessDate < checkOut
+    # A guest arriving that day counts. A guest departing that day doesn't,
+    # because they don't sleep here that night. Finished stays ("out") and
+    # bookings in out-of-order rooms are left out.
+    stays = []
+    for i in range(len(bookings)):
+        booking = bookings[i]
+        if booking[5] != "out" and booking[3] <= businessDate and businessDate < booking[4]:
+            roomIndex = findRoom(rooms, booking[2])
+            if roomIndex != -1 and rooms[roomIndex][3] != "OOO":
+                stays.append(i)
+    return stays
+
+
+def calculateOccupancy(rooms, bookings, businessDate):
+    # Returns the percent of sellable rooms booked for the night of
+    # businessDate, like 27.3. Out-of-order rooms can't be sold, so they are
+    # left out of the total (the way hotels report it). The dashboard,
+    # Night Audit, Housekeeping, pricing, and the forecast all use this.
+    sellable = countSellableRooms(rooms)
+    if sellable == 0:
+        return 0
+    return round(len(getTonightStays(rooms, bookings, businessDate)) / sellable * 100, 1)
+
+
+def countNights(checkIn, checkOut):
+    # Number of nights between two dates
+    # Extra skill: outside class - subtracting datetime dates
+    difference = toDate(checkOut) - toDate(checkIn)
+    return difference.days
+
+
+def countWeekendNights(checkIn, checkOut):
+    # Counts the Friday and Saturday nights in a stay
+    nights = countNights(checkIn, checkOut)
+    night = checkIn
+    weekendNights = 0
+    for i in range(nights):
+        if isWeekendNight(night):
+            weekendNights = weekendNights + 1
+        night = addDays(night, 1)
+    return weekendNights
+
+
+def getRate(room, rooms, bookings, isWeekend):
+    # Smart pricing: the nightly rate goes up 15% on a weekend night,
+    # or when more than 80% of the hotel is occupied tonight.
+    # The 15% is only added once, even if both are true.
+    rate = room[2]
+    if isWeekend or calculateOccupancy(rooms, bookings, getToday()) > BUSY_OCCUPANCY:
+        rate = rate + rate * SURCHARGE
+    return round(rate, 2)
+
+
+def isBusyNight(rooms, bookings, roomNum, night):
+    # High demand: the hotel is over 80% occupied tonight, or this night
+    # is over 80% booked. The room being priced counts as taken (the guest
+    # will be in it), so the quote before booking and the folio after
+    # booking always agree.
+    if calculateOccupancy(rooms, bookings, getToday()) > BUSY_OCCUPANCY:
+        return True
+    sellable = countSellableRooms(rooms)
+    if sellable == 0:
+        return False
+    taken = len(getTonightStays(rooms, bookings, night))
+    if isAvailable(bookings, roomNum, night, addDays(night, 1)):
+        # This stay isn't in the bookings list yet (a new quote), so add it
+        taken = taken + 1
+    return taken / sellable * 100 > BUSY_OCCUPANCY
+
+
+def getNightRate(room, rooms, bookings, night):
+    # The rate for one night in this room.
+    # getRate adds 15% for a weekend night (or when the hotel is busy tonight).
+    # A night that is over 80% booked gets the same 15%, still only added once.
+    rate = getRate(room, rooms, bookings, isWeekendNight(night))
+    if rate == room[2] and isBusyNight(rooms, bookings, room[0], night):
+        rate = round(room[2] + room[2] * SURCHARGE, 2)
+    return rate
+
+
+def calculateBill(nights, rate):
+    # Returns [subtotal, tax, total] for a number of nights at one rate
+    subtotal = round(nights * rate, 2)
+    tax = round(subtotal * TAX_RATE, 2)
+    total = round(subtotal + tax, 2)
+    return [subtotal, tax, total]
+
+
+def quoteStay(room, rooms, bookings, checkIn, checkOut):
+    # Works out the full price of a stay.
+    # Each night is either at the regular rate, or 15% higher (a weekend
+    # night or a high-demand night), so we bill each group separately and
+    # add them together.
+    #
+    # Returns a list:
+    #   [nights, regularNights, regularRate, adjustedNights, adjustedRate, subtotal, tax, total]
+    #      0          1              2              3              4          5      6     7
+    nights = countNights(checkIn, checkOut)
+    regularRate = room[2]
+    adjustedRate = round(room[2] + room[2] * SURCHARGE, 2)
+    regularNights = 0
+    adjustedNights = 0
+    for charge in getNightlyCharges(room, rooms, bookings, checkIn, checkOut):
+        if charge[3] > charge[1]:
+            adjustedNights = adjustedNights + 1
+        else:
+            regularNights = regularNights + 1
+
+    regularBill = calculateBill(regularNights, regularRate)
+    adjustedBill = calculateBill(adjustedNights, adjustedRate)
+
+    subtotal = round(regularBill[0] + adjustedBill[0], 2)
+    tax = round(regularBill[1] + adjustedBill[1], 2)
+    total = round(regularBill[2] + adjustedBill[2], 2)
+
+    return [nights, regularNights, regularRate, adjustedNights, adjustedRate, subtotal, tax, total]
+
+
+def printQuote(quote):
+    # Prints a bill made by quoteStay in a neat format
+    print("  Nights:", quote[0])
+    if quote[1] > 0:
+        print("  " + str(quote[1]) + " night(s) at the regular rate, " + money(quote[2]))
+    if quote[3] > 0:
+        print("  " + str(quote[3]) + " night(s) at +15% (weekend or high demand), " + money(quote[4]))
+    print("  Subtotal: " + money(quote[5]))
+    print("  Tax (8%): " + money(quote[6]))
+    print("  Total:    " + money(quote[7]))
+
+
+# ---------------------------------------------------------------
+# Invoices
+# ---------------------------------------------------------------
+
+def getNightlyCharges(room, rooms, bookings, checkIn, checkOut):
+    # One folio line for every night of the stay.
+    # Returns a 2D list, one row per night:
+    #   [night, baseRate, reason, rateCharged]
+    #   reason explains any +15% ("Weekend", "High demand", or both), or "" if none
+    charges = []
+    night = checkIn
+    for i in range(countNights(checkIn, checkOut)):
+        weekend = isWeekendNight(night)
+        busy = isBusyNight(rooms, bookings, room[0], night)
+        rate = getNightRate(room, rooms, bookings, night)
+        if weekend and busy:
+            reason = "Weekend, high demand"
+        elif busy:
+            reason = "High demand"
+        elif weekend:
+            reason = "Weekend"
+        else:
+            reason = ""
+        charges.append([night, room[2], reason, rate])
+        night = addDays(night, 1)
+    return charges
+
+
+def summarizeCharges(charges):
+    # Adds up the nightly charges for the invoice.
+    # Returns [baseTotal, weekendExtra, demandExtra]
+    #   baseTotal    - every night at the room's normal rate
+    #   weekendExtra - the extra 15% on weekend nights
+    #   demandExtra  - the extra 15% because the hotel was over 80% full
+    #                  (a weekend night when the hotel is busy counts here,
+    #                   because the 15% is only added once)
+    baseTotal = 0
+    weekendExtra = 0
+    demandExtra = 0
+    for charge in charges:
+        baseTotal = baseTotal + charge[1]
+        extra = charge[3] - charge[1]
+        if "demand" in charge[2]:
+            demandExtra = demandExtra + extra
+        elif charge[2] == "Weekend":
+            weekendExtra = weekendExtra + extra
+    return [round(baseTotal, 2), round(weekendExtra, 2), round(demandExtra, 2)]
 
 
