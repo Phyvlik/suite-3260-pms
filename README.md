@@ -1,5 +1,7 @@
 # Suite 3260: Hotel Front Desk System
 
+**Live demo:** https://suite-3260-pms.vercel.app/ (sample data, resets periodically)
+
 ![Tape chart: 14 nights of reservations by room, with room status codes and the busy weekend](screenshots/2-tape-chart.jpg)
 
 A small hotel property management system (PMS) for a made-up 12-room boutique hotel, *Suite 3260*. The front desk can take reservations, block double bookings, check guests in and out with a printed folio, search by guest, room, or confirmation number, track housekeeping with standard room status codes, and run a night audit.
@@ -281,7 +283,7 @@ Guests checked in right now, with a Check out button on each row.
 
 ## Deployment
 
-The website can run on [Vercel](https://vercel.com) for free. Vercel finds the Flask app in `app.py` on its own and installs Flask from `requirements.txt`.
+The live demo runs on Vercel at https://suite-3260-pms.vercel.app/. The website can run on [Vercel](https://vercel.com) for free. Vercel finds the Flask app in `app.py` on its own and installs Flask from `requirements.txt`.
 
 1. Push the project to GitHub.
 2. Sign in to Vercel, click **Add New > Project**, and import the GitHub repository.
