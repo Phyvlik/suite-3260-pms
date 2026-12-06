@@ -1,5 +1,7 @@
 # Suite 3260: Hotel Front Desk System
 
+![Tape chart: 14 nights of reservations by room, with room status codes and the busy weekend](screenshots/2-tape-chart.jpg)
+
 A small hotel property management system (PMS) for a made-up 12-room boutique hotel, *Suite 3260*. The front desk can take reservations, block double bookings, check guests in and out with a printed folio, search by guest, room, or confirmation number, track housekeeping with standard room status codes, and run a night audit.
 
 The project has three parts that share the same code:
@@ -77,7 +79,7 @@ templates/            Hand-written HTML pages (_ui.html holds shared pieces)
 public/static/        style.css (hand-written, no Bootstrap or Tailwind),
                       charts.js (Chart.js forecasts), shortcuts.js (keyboard shortcuts)
 vercel.json           Vercel deployment settings
-screenshots/          Screenshots for the write-up
+screenshots/          Screenshots used in this README
 ```
 
 ### Data files
@@ -223,18 +225,53 @@ These are marked in the code with `# Extra skill: outside class`:
 
 ## Screenshots
 
-_Add screenshots to the `screenshots/` folder and link them here._
+### Dashboard
 
-| Page | Screenshot |
-|------|------------|
-| Dashboard | _coming soon_ |
-| Arrivals / In-House / Departures | _coming soon_ |
-| Tape Chart | _coming soon_ |
-| Housekeeping | _coming soon_ |
-| New Reservation | _coming soon_ |
-| Folio | _coming soon_ |
-| Night Audit | _coming soon_ |
-| Terminal menu | _coming soon_ |
+Tonight's occupancy, ADR, and RevPAR, today's arrivals and departures with Check in and Check out buttons, room status counts, and the 30-night forecast charts.
+
+![Dashboard](screenshots/1-dashboard.jpg)
+
+### Reservations
+
+Every booking with its S32 confirmation number, status, folio total, and the next action.
+
+![Reservations](screenshots/3-reservations.jpg)
+
+### Rate quote on the busy weekend
+
+Fri/Sat nights when the hotel is over 80% booked: the 15% adjustment is applied once per night, then 8% tax.
+
+![Rate quote on the busy weekend](screenshots/7-rate-quote-weekend-high-demand.jpg)
+
+### Double booking blocked
+
+Room 102 is taken, so the booking is refused with "Room 404: not found" and smart suggestions: other Single rooms for the same dates and the room's next open dates.
+
+![Double booking blocked](screenshots/8-room-404-double-booking-blocked.jpg)
+
+### Guest folio
+
+A settled folio with nightly charges, tax, payment, and a zero balance, ready to print.
+
+![Guest folio](screenshots/9-folio.jpg)
+
+### Housekeeping
+
+Every room by floor with its status code, filterable by status.
+
+![Housekeeping](screenshots/5-housekeeping.jpg)
+
+### Night Audit
+
+End-of-day numbers, room status totals, rooms to clean, and guests still to check in or out.
+
+![Night Audit](screenshots/6-night-audit.jpg)
+
+### In-House
+
+Guests checked in right now, with a Check out button on each row.
+
+![In-House](screenshots/4-in-house.jpg)
 
 ## Deployment
 
