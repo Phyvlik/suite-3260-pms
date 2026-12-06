@@ -515,3 +515,73 @@ def bookRoom(rooms, bookings):
         print("Booking cancelled.")
 
 
+# ---------------------------------------------------------------
+# Finding guests
+# ---------------------------------------------------------------
+
+def findBookings(bookings, searchText):
+    # Returns a list of positions of bookings that match the search.
+    # A match is:
+    #   - a room number that is exactly the same, or
+    #   - a confirmation number, with or without "S32-" (S32-10482 or 10482), or
+    #   - a name that contains the search text
+    # Upper/lower case does not matter. An empty search returns every booking.
+    searchText = searchText.strip().lower()
+    matches = []
+    for i in range(len(bookings)):
+        name = bookings[i][0].lower()
+        room = bookings[i][2]
+        confirmation = getConfirmationNumber(bookings, i).lower()
+        if (searchText == "" or searchText == room or searchText in name
+                or searchText == confirmation or CONFIRMATION_PREFIX.lower() + "-" + searchText == confirmation):
+            matches.append(i)
+    return matches
+
+
+def describeStatus(checkedIn):
+    # Turns "no" / "yes" / "out" into words people understand
+    if checkedIn == "yes":
+        return "In-House"
+    elif checkedIn == "out":
+        return "Checked Out"
+    else:
+        return "Reserved"
+
+
+def printBookings(bookings, indexes):
+    # Prints a numbered list of bookings
+    number = 1
+    for i in indexes:
+        booking = bookings[i]
+        print("  " + str(number) + ". " + booking[0].ljust(18) + " Room " + booking[2] + "  "
+              + booking[3] + " to " + booking[4] + "  " + describeStatus(booking[5]))
+        number = number + 1
+
+
+def chooseBooking(bookings, indexes):
+    # Terminal helper: lets the user pick one booking from a list.
+    # Returns the booking's position, or -1 if nothing was picked.
+    if len(indexes) == 1:
+        return indexes[0]
+    printBookings(bookings, indexes)
+    choice = input("Which one? (1-" + str(len(indexes)) + "): ").strip()
+    if choice.isdigit() and int(choice) >= 1 and int(choice) <= len(indexes):
+        return indexes[int(choice) - 1]
+    print("That is not one of the choices.")
+    return -1
+
+
+def searchGuest(bookings):
+    # Terminal version: search for a guest by name or room number
+    print("\n--- Search Guests ---")
+    searchText = input("Guest name or room number: ")
+    matches = findBookings(bookings, searchText)
+    if len(matches) == 0:
+        print("No bookings found.")
+    else:
+        print("Found " + str(len(matches)) + " booking(s):")
+        printBookings(bookings, matches)
+        for i in matches:
+            print("  " + bookings[i][0] + " - phone " + bookings[i][1])
+
+
