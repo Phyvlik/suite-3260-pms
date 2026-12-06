@@ -132,3 +132,38 @@ def findRoom(rooms, roomNum):
     return -1
 
 
+# ---------------------------------------------------------------
+# Availability
+# ---------------------------------------------------------------
+
+def datesOverlap(in1, out1, in2, out2):
+    # Two stays overlap if each one starts before the other one ends.
+    # YYYY-MM-DD strings can be compared like normal strings, because
+    # "2026-12-05" < "2026-12-10" gives the same answer as the calendar.
+    # The check-out day is not a night, so a stay ending on the 5th does
+    # NOT clash with a new stay starting on the 5th.
+    if in1 < out2 and in2 < out1:
+        return True
+    else:
+        return False
+
+
+def isAvailable(bookings, roomNum, checkIn, checkOut):
+    # Returns True if nobody else has this room for any of these nights
+    for booking in bookings:
+        # Only look at bookings for the same room that are not finished yet
+        if booking[2] == roomNum and booking[5] != "out":
+            if datesOverlap(checkIn, checkOut, booking[3], booking[4]):
+                return False
+    return True
+
+
+def getAvailableRooms(rooms, bookings, checkIn, checkOut):
+    # Returns a list of every room that is free for these dates
+    available = []
+    for room in rooms:
+        if room[3] != "OOO" and isAvailable(bookings, room[0], checkIn, checkOut):
+            available.append(room)
+    return available
+
+
