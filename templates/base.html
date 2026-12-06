@@ -8,7 +8,9 @@
   <title>{% block title %}Front Desk{% endblock %} · {{ hotelName }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body data-url-book="{{ url_for('book') }}"
+      data-url-dashboard="{{ url_for('dashboard') }}"
+      data-url-tape="{{ url_for('tapeChart') }}">
 
   <header class="topbar">
     <a class="tb-brand" href="{{ url_for('dashboard') }}">
@@ -26,9 +28,11 @@
       <input id="global-search" type="search" name="q" autocomplete="off"
              value="{{ searchText if searchText is defined else '' }}"
              placeholder="Guest, room, or conf # (S32-10482)">
+      <kbd class="tb-kbd">/</kbd>
     </form>
 
-    <a class="btn btn-inverse tb-new" href="{{ url_for('book') }}">New reservation</a>
+    <a class="btn btn-inverse tb-new" href="{{ url_for('book') }}">New reservation <kbd>B</kbd></a>
+    <button class="tb-help" type="button" popovertarget="shortcuts" aria-label="Keyboard shortcuts">?</button>
     <span class="tb-user" title="Logged in as Vivek Patel">{{ userInitials }}</span>
   </header>
 
@@ -59,6 +63,25 @@
     </main>
   </div>
 
+  {# Keyboard shortcut help, opened with ? or the ? button #}
+  <div id="shortcuts" class="shortcuts" popover>
+    <div class="shortcuts-head">
+      <h2>Keyboard shortcuts</h2>
+      <button class="link-btn" type="button" popovertarget="shortcuts" popovertargetaction="hide">Close</button>
+    </div>
+    <table>
+      <tbody>
+        <tr><td><kbd>B</kbd></td><td>New reservation</td></tr>
+        <tr><td><kbd>/</kbd></td><td>Search guest, room, or confirmation #</td></tr>
+        <tr><td><kbd>D</kbd></td><td>Dashboard</td></tr>
+        <tr><td><kbd>T</kbd></td><td>Tape chart</td></tr>
+        <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close this list, or leave the search box</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="{{ url_for('static', filename='shortcuts.js') }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
