@@ -16,6 +16,7 @@
 # Then open http://127.0.0.1:5000 in a browser.
 
 import os
+import shutil
 from datetime import datetime
 
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
@@ -31,8 +32,20 @@ app.secret_key = os.environ.get("SECRET_KEY", "cis3260-group12-dev-key")
 
 # Build full paths to the data files so the site works from any folder
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOMS_FILE = os.path.join(BASE_DIR, "data", "rooms.txt")
-BOOKINGS_FILE = os.path.join(BASE_DIR, "data", "bookings.txt")
+# Vercel sets the VERCEL environment variable. Its file system is read-only
+# except for /tmp, so there we copy the data files to /tmp when the site
+# starts and read and write the copies. Locally we use data/ as normal.
+ON_VERCEL = os.environ.get("VERCEL") is not None
+if ON_VERCEL:
+    DATA_DIR = "/tmp"
+    for fileName in ["rooms.txt", "bookings.txt"]:
+        copyPath = os.path.join(DATA_DIR, fileName)
+        if not os.path.exists(copyPath):
+            shutil.copyfile(os.path.join(BASE_DIR, "data", fileName), copyPath)
+else:
+    DATA_DIR = os.path.join(BASE_DIR, "data")
+ROOMS_FILE = os.path.join(DATA_DIR, "rooms.txt")
+BOOKINGS_FILE = os.path.join(DATA_DIR, "bookings.txt")
 
 HOTEL_NAME = "Suite 3260"
 PROPERTY_CODE = "S32"
@@ -193,6 +206,7 @@ def addCommonValues():
         "navDepartures": len(HotelFunctions.getDepartures(bookings, today)),
         "navInHouse": len(HotelFunctions.getInHouse(bookings)),
         "navToClean": len(HotelFunctions.getRoomsToClean(rooms)),
+        "demoMode": ON_VERCEL,
     }
 
 

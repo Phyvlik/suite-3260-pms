@@ -284,6 +284,7 @@ kbd {
   color: var(--text-3);
   font-size: 11px;
 }
+.demo-note { margin-left: 10px; opacity: 0.8; }
 
 /* ---------- Buttons and links ---------- */
 .btn {
