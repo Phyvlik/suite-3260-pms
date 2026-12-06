@@ -180,6 +180,58 @@ def getAvailableRooms(rooms, bookings, checkIn, checkOut):
     return available
 
 
+def findAlternatives(rooms, bookings, roomNum, checkIn, checkOut):
+    # Smart suggestions for when the requested room is already taken.
+    # Returns a list with 3 parts:
+    #   [sameTypeRooms, nextCheckIn, nextCheckOut]
+    #      sameTypeRooms - other rooms of the same type that are free for these dates
+    #      nextCheckIn, nextCheckOut - the next time the requested room is free for
+    #                                  the same number of nights ("" if none in 60 days)
+    roomIndex = findRoom(rooms, roomNum)
+    if roomIndex == -1:
+        return [[], "", ""]
+    roomType = rooms[roomIndex][1]
+
+    # 1. Other rooms of the same type that are open for the same dates
+    sameTypeRooms = []
+    for room in rooms:
+        if room[1] == roomType and room[0] != roomNum and room[3] != "OOO":
+            if isAvailable(bookings, room[0], checkIn, checkOut):
+                sameTypeRooms.append(room)
+
+    # 2. Move the stay forward one day at a time until the requested room is free
+    nights = countNights(checkIn, checkOut)
+    nextCheckIn = ""
+    nextCheckOut = ""
+    tryCheckIn = addDays(checkIn, 1)
+    for i in range(SEARCH_DAYS):
+        tryCheckOut = addDays(tryCheckIn, nights)
+        if isAvailable(bookings, roomNum, tryCheckIn, tryCheckOut):
+            nextCheckIn = tryCheckIn
+            nextCheckOut = tryCheckOut
+            break
+        tryCheckIn = addDays(tryCheckIn, 1)
+
+    return [sameTypeRooms, nextCheckIn, nextCheckOut]
+
+
+def printAlternatives(rooms, bookings, roomNum, checkIn, checkOut):
+    # Terminal helper: prints the suggestions from findAlternatives
+    alternatives = findAlternatives(rooms, bookings, roomNum, checkIn, checkOut)
+    sameTypeRooms = alternatives[0]
+    print("Room 404: not found")
+    if len(sameTypeRooms) > 0:
+        print("These rooms of the same type are open for those dates:")
+        for room in sameTypeRooms:
+            print("  Room " + room[0] + "  " + room[1] + "  " + money(room[2]) + " per night")
+    else:
+        print("No other rooms of that type are open for those dates.")
+    if alternatives[1] != "":
+        print("Room " + roomNum + " is next open from " + alternatives[1] + " to " + alternatives[2] + ".")
+    else:
+        print("Room " + roomNum + " is not open for that many nights in the next " + str(SEARCH_DAYS) + " days.")
+
+
 # ---------------------------------------------------------------
 # Occupancy, nights, and pricing
 # ---------------------------------------------------------------
@@ -321,6 +373,13 @@ def printQuote(quote):
 # Invoices
 # ---------------------------------------------------------------
 
+def getConfirmationNumber(bookings, index):
+    # Every booking gets a confirmation number from its position in the
+    # bookings list: the first is S32-10481, the second S32-10482, and so on.
+    # Bookings are never removed from the list, so the number never changes.
+    return CONFIRMATION_PREFIX + "-" + str(CONFIRMATION_START + index)
+
+
 def getNightlyCharges(room, rooms, bookings, checkIn, checkOut):
     # One folio line for every night of the stay.
     # Returns a 2D list, one row per night:
@@ -364,5 +423,95 @@ def summarizeCharges(charges):
         elif charge[2] == "Weekend":
             weekendExtra = weekendExtra + extra
     return [round(baseTotal, 2), round(weekendExtra, 2), round(demandExtra, 2)]
+
+
+# ---------------------------------------------------------------
+# Booking a room
+# ---------------------------------------------------------------
+
+def validateBooking(rooms, bookings, name, phone, roomNum, checkIn, checkOut, today):
+    # Checks a new booking. Returns "" if it is OK, or a message saying what is wrong.
+    name = name.strip()
+    roomNum = roomNum.strip()
+
+    if name == "":
+        return "Please enter the guest's name."
+    if "," in name:
+        return "The guest's name can't contain a comma."
+    if len(cleanPhone(phone)) != 10:
+        return "Please enter a 10-digit phone number."
+    if not isValidDate(checkIn) or not isValidDate(checkOut):
+        return "Please enter dates as YYYY-MM-DD, for example 2026-12-05."
+    if checkIn < today:
+        return "The check-in date can't be in the past."
+    if checkOut <= checkIn:
+        return "The check-out date must be after the check-in date."
+    if countNights(checkIn, checkOut) > 30:
+        return "Stays are limited to 30 nights."
+    if findRoom(rooms, roomNum) == -1:
+        return "Room " + roomNum + " doesn't exist."
+    if rooms[findRoom(rooms, roomNum)][3] == "OOO":
+        return "Room " + roomNum + " is out of order and can't be booked."
+
+    # Rule: block double bookings
+    if not isAvailable(bookings, roomNum, checkIn, checkOut):
+        return ("Room " + roomNum + " is already booked for some of the nights from "
+                + formatDate(checkIn) + " to " + formatDate(checkOut) + ".")
+
+    return ""
+
+
+def addBooking(bookings, name, phone, roomNum, checkIn, checkOut):
+    # Adds a new reservation. Call validateBooking first!
+    bookings.append([name.strip(), cleanPhone(phone), roomNum.strip(), checkIn, checkOut, "no"])
+
+
+def bookRoom(rooms, bookings):
+    # Terminal version: asks for the details, shows the price, then books
+    print("\n--- Book a Room ---")
+    checkIn = input("Check-in date (YYYY-MM-DD): ").strip()
+    checkOut = input("Check-out date (YYYY-MM-DD): ").strip()
+
+    if not isValidDate(checkIn) or not isValidDate(checkOut):
+        print("Please enter dates as YYYY-MM-DD, for example 2026-12-05.")
+        return
+    if checkOut <= checkIn:
+        print("The check-out date must be after the check-in date.")
+        return
+
+    # Show the rooms that are free for those dates
+    available = getAvailableRooms(rooms, bookings, checkIn, checkOut)
+    if len(available) == 0:
+        print("Sorry, every room is booked for those dates.")
+        return
+    print("\nRooms open for those dates:")
+    for room in available:
+        print("  Room " + room[0] + "  " + room[1].ljust(7) + "  " + money(room[2]) + " per night")
+
+    roomNum = input("\nRoom number: ").strip()
+    name = input("Guest name: ").strip()
+    phone = input("Phone number: ").strip()
+
+    error = validateBooking(rooms, bookings, name, phone, roomNum, checkIn, checkOut, getToday())
+    if error != "":
+        print("Booking not made: " + error)
+        # If the room is taken, suggest other rooms and other dates
+        if findRoom(rooms, roomNum) != -1 and not isAvailable(bookings, roomNum, checkIn, checkOut):
+            printAlternatives(rooms, bookings, roomNum, checkIn, checkOut)
+        return
+
+    # Show the price before confirming
+    room = rooms[findRoom(rooms, roomNum)]
+    quote = quoteStay(room, rooms, bookings, checkIn, checkOut)
+    print("\nPrice for room " + roomNum + ":")
+    printQuote(quote)
+
+    answer = input("\nConfirm this booking? (y/n): ").strip().lower()
+    if answer == "y":
+        addBooking(bookings, name, phone, roomNum, checkIn, checkOut)
+        print("Booked! " + name + " has room " + roomNum + " from " + checkIn + " to " + checkOut + ".")
+        print("Confirmation number: " + getConfirmationNumber(bookings, len(bookings) - 1))
+    else:
+        print("Booking cancelled.")
 
 
