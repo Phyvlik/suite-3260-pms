@@ -1,0 +1,12 @@
+# Files Vercel does not need to upload
+.claude/
+CLAUDE.md
+.mcp.json
+*.claude*
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+.DS_Store
+screenshots/

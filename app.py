@@ -23,7 +23,9 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 import FileManager
 import HotelFunctions
 
-app = Flask(__name__)
+# The CSS and JavaScript files live in public/static so Vercel can serve them
+# directly. Locally, Flask serves the same folder at /static.
+app = Flask(__name__, static_folder="public/static", static_url_path="/static")
 # Flask needs a secret key to show one-time messages ("flash" messages)
 app.secret_key = os.environ.get("SECRET_KEY", "cis3260-group12-dev-key")
 
