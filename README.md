@@ -74,9 +74,9 @@ reset_data.py         Puts the demo data back to its starting state
 data/rooms.txt        number,type,rate,status
 data/bookings.txt     name,phone,room,checkIn,checkOut,checkedIn
 templates/            Hand-written HTML pages (_ui.html holds shared pieces)
-static/style.css      Hand-written CSS (no Bootstrap or Tailwind)
-static/charts.js      Draws the forecast charts with Chart.js
-static/shortcuts.js   Keyboard shortcuts
+public/static/        style.css (hand-written, no Bootstrap or Tailwind),
+                      charts.js (Chart.js forecasts), shortcuts.js (keyboard shortcuts)
+vercel.json           Vercel deployment settings
 screenshots/          Screenshots for the write-up
 ```
 
@@ -235,6 +235,30 @@ _Add screenshots to the `screenshots/` folder and link them here._
 | Folio | _coming soon_ |
 | Night Audit | _coming soon_ |
 | Terminal menu | _coming soon_ |
+
+## Deployment
+
+The website can run on [Vercel](https://vercel.com) for free. Vercel finds the Flask app in `app.py` on its own and installs Flask from `requirements.txt`.
+
+1. Push the project to GitHub.
+2. Sign in to Vercel, click **Add New > Project**, and import the GitHub repository.
+3. Leave the build settings as they are. Under **Environment Variables**, add `SECRET_KEY` with any long random value.
+4. Click **Deploy**. Every push to `main` deploys again on its own.
+
+Or deploy from a terminal with the Vercel CLI:
+
+```
+npm install -g vercel
+vercel          # preview deploy
+vercel --prod   # production deploy
+```
+
+How the deployed site differs from running it locally:
+
+- **Data lives in `/tmp`.** Vercel's file system is read-only except for `/tmp`. When the site starts on Vercel (the `VERCEL` environment variable is set), `app.py` copies `data/rooms.txt` and `data/bookings.txt` to `/tmp` and reads and writes the copies. Locally the site keeps using `data/`.
+- **Data resets.** `/tmp` is cleared whenever Vercel starts a fresh server, so bookings made on the live site go back to the starting data after a while. Two visitors can also land on different servers with different copies. The footer shows "Demo mode: data resets periodically." on Vercel only.
+- **Static files.** The CSS and JavaScript are in `public/static/`, which Vercel serves straight from its CDN. Locally, Flask serves the same folder at `/static`.
+- **Dates.** The demo data uses fixed dates. Run `python reset_data.py` and push before a demo so the live site starts from today's date. Vercel's servers use UTC, so the business date can roll over a few hours before midnight Eastern.
 
 ## How to run
 
