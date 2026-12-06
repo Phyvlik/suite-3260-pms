@@ -65,4 +65,24 @@
     {{ ui.reservationTable(departureRows, url_for('dashboard'), "No departures left for today.", False) }}
   </section>
 </div>
+
+<div class="grid-3">
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Room status</h2>
+      <a class="link" href="{{ url_for('housekeeping') }}">Housekeeping</a>
+    </header>
+    <table class="grid grid-compact">
+      <tbody>
+        {% for item in statusList %}
+          <tr>
+            <td class="code-cell">{{ ui.statusCode(item[0]) }}</td>
+            <td><a class="plain-link" href="{{ url_for('housekeeping', status=item[0]) }}">{{ item[1] }}</a></td>
+            <td class="num strong">{{ statusCounts[loop.index0] }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
 {% endblock %}

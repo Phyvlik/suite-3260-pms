@@ -410,6 +410,62 @@ def tapeChart():
 
 
 # ---------------------------------------------------------------
+# Housekeeping (room rack)
+# ---------------------------------------------------------------
+
+@app.route("/housekeeping")
+def housekeeping():
+    rooms, bookings = loadData()
+    statusFilter = request.args.get("status", "").upper()
+    if statusFilter not in HotelFunctions.STATUS_CODES:
+        statusFilter = ""
+
+    # Group the rooms by floor (the first digit of the room number).
+    # Each floor is [floorNumber, list of [room, guestBooking, guestIndex, allowedStatuses]]
+    floors = []
+    for room in rooms:
+        if statusFilter != "" and room[3] != statusFilter:
+            continue
+        floorNumber = room[0][0]
+        guestIndex = HotelFunctions.getGuestInRoom(bookings, room[0])
+        guest = None
+        if guestIndex != -1:
+            guest = bookings[guestIndex]
+        if len(floors) == 0 or floors[-1][0] != floorNumber:
+            floors.append([floorNumber, []])
+        floors[-1][1].append([room, guest, guestIndex, HotelFunctions.getAllowedStatuses(bookings, room[0])])
+
+    return render_template(
+        "housekeeping.html",
+        active="housekeeping",
+        floors=floors,
+        bookings=bookings,
+        statusFilter=statusFilter,
+        statusCounts=HotelFunctions.countRoomsByStatus(rooms),
+        occupancy=HotelFunctions.calculateOccupancy(rooms, bookings, HotelFunctions.getToday()),
+        occupiedCount=len(HotelFunctions.getTonightStays(rooms, bookings, HotelFunctions.getToday())),
+        sellableCount=HotelFunctions.countSellableRooms(rooms),
+        totalRooms=len(rooms),
+    )
+
+
+@app.route("/housekeeping/<roomNum>/status", methods=["POST"])
+def changeRoomStatus(roomNum):
+    rooms, bookings = loadData()
+    newStatus = request.form.get("status", "")
+
+    # changeRoomStatus checks the code fits the room (guest in it or not)
+    error = HotelFunctions.changeRoomStatus(rooms, bookings, roomNum, newStatus)
+    if error != "":
+        flash(error, "error")
+    else:
+        saveData(rooms, bookings)
+        flash("Room " + roomNum + " set to " + newStatus.upper() + " ("
+              + HotelFunctions.describeRoomStatus(newStatus.upper()) + ").", "success")
+    return backTo("housekeeping")
+
+
+# ---------------------------------------------------------------
 # New reservation
 # ---------------------------------------------------------------
 

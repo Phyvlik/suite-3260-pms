@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{# housekeeping.html: room rack. Click a room to change its status code.  #}
+{# The pop-up uses the HTML "popover" attribute, so no JavaScript is needed. #}
+{% block title %}Housekeeping{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Housekeeping</h1>
+  <span class="page-sub">Occupancy {{ occupancy }}% · {{ occupiedCount }} of {{ sellableCount }} sellable rooms booked tonight</span>
+</div>
+
+<div class="filterbar">
+  <a class="legend-item {{ 'is-current' if not statusFilter }}" href="{{ url_for('housekeeping') }}">All rooms <b>{{ totalRooms }}</b></a>
+  {{ ui.statusLegend(statusCounts, True, statusFilter) }}
+</div>
+
+{% if not floors %}
+  <section class="panel"><p class="empty">No rooms are {{ statusFilter }} right now.</p></section>
+{% endif %}
+
+{% for floor in floors %}
+  <section class="floor">
+    <h2 class="floor-title">Floor {{ floor[0] }}</h2>
+    <div class="rack">
+      {% for item in floor[1] %}
+        {% set room = item[0] %}
+        {% set guest = item[1] %}
+        <button type="button" class="rack-room status-{{ room[3] | lower }}" popovertarget="room-{{ room[0] }}">
+          <span class="rack-top">
+            <span class="rack-num">{{ room[0] }}</span>
+            {{ ui.statusCode(room[3]) }}
+          </span>
+          <span class="rack-type">{{ room[1] }} · {{ room[2] | money }}</span>
+          <span class="rack-guest">{% if guest %}{{ guest[0] | lastname }} · out {{ guest[4] | mdy }}{% else %}Vacant{% endif %}</span>
+        </button>
+
+        <div class="sheet" id="room-{{ room[0] }}" popover>
+          <div class="sheet-head">
+            <h3>Room {{ room[0] }} <span class="muted">{{ room[1] }} · {{ room[2] | money }}</span></h3>
+            <button class="link-btn" type="button" popovertarget="room-{{ room[0] }}" popovertargetaction="hide">Close</button>
+          </div>
+          <p>Current status: {{ ui.statusCode(room[3]) }} {{ room[3] | statusName }}</p>
+
+          {% if guest %}
+            <p class="sheet-guest">
+              <span class="strong">{{ guest[0] }}</span> · {{ confirmationNumber(bookings, item[2]) }}<br>
+              <span class="muted">{{ guest[3] | mdy }} to {{ guest[4] | mdy }}</span>
+            </p>
+          {% endif %}
+
+          <p class="muted">Set status:</p>
+          <div class="choices">
+            {% for code in item[3] %}
+              <form method="post" action="{{ url_for('changeRoomStatus', roomNum=room[0]) }}">
+                <input type="hidden" name="status" value="{{ code }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button type="submit" class="choice {{ 'is-current' if code == room[3] }}" {{ 'disabled' if code == room[3] }}>
+                  {{ ui.statusCode(code) }} {{ code | statusName }}
+                </button>
+              </form>
+            {% endfor %}
+          </div>
+
+          <div class="sheet-foot">
+            {% if guest %}
+              <a class="btn btn-sm" href="{{ url_for('checkOutPage', index=item[2]) }}">Check out</a>
+              <span class="muted">OC/OD only while a guest is checked in.</span>
+            {% elif room[3] != 'OOO' %}
+              <a class="btn btn-sm" href="{{ url_for('book', room=room[0]) }}">New reservation</a>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% endfor %}
+{% endblock %}
