@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment and editor files
+.env
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Flask
+instance/
+.webassets-cache
+
+# Claude and AI tool files
+.claude/
+CLAUDE.md
+.mcp.json
+*.claude*
+
+# Deployment
+.vercel/
