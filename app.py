@@ -580,6 +580,27 @@ def nightAudit():
     )
 
 
+# Old addresses from earlier versions still work
+@app.route("/calendar")
+def oldCalendar():
+    return redirect(url_for("tapeChart"))
+
+
+@app.route("/rooms")
+def oldRooms():
+    return redirect(url_for("housekeeping"))
+
+
+@app.route("/guests")
+def oldGuests():
+    return redirect(url_for("reservations", q=request.args.get("q", "")))
+
+
+@app.route("/report")
+def oldReport():
+    return redirect(url_for("nightAudit"))
+
+
 @app.errorhandler(404)
 def notFound(error):
     return render_template("notfound.html", active=""), 404
