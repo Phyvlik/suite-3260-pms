@@ -136,12 +136,46 @@ def findRoom(rooms, roomNum):
 # Room status codes
 # ---------------------------------------------------------------
 
+def describeRoomStatus(code):
+    # Turns a code like "VD" into words like "Vacant dirty"
+    for i in range(len(STATUS_CODES)):
+        if STATUS_CODES[i] == code:
+            return STATUS_NAMES[i]
+    return code
+
+
 def isOccupiedStatus(status):
     # OC and OD both mean a guest is in the room
     if status == "OC" or status == "OD":
         return True
     else:
         return False
+
+
+def isReadyStatus(status):
+    # A vacant room is ready for a new guest when it is clean or inspected
+    if status == "VC" or status == "INS":
+        return True
+    else:
+        return False
+
+
+def getRoomsToClean(rooms):
+    # Rooms housekeeping still needs to service (vacant dirty or occupied dirty)
+    matches = []
+    for room in rooms:
+        if room[3] == "VD" or room[3] == "OD":
+            matches.append(room)
+    return matches
+
+
+def getReadyRooms(rooms):
+    # Vacant rooms that are clean or inspected, ready to sell right now
+    matches = []
+    for room in rooms:
+        if isReadyStatus(room[3]):
+            matches.append(room)
+    return matches
 
 
 def countSellableRooms(rooms):
@@ -731,5 +765,84 @@ def checkOut(rooms, bookings):
     printCharges(charges)
     printQuote(bill)
     print("Room " + booking[2] + " is now VD (vacant dirty) for housekeeping.")
+
+
+# ---------------------------------------------------------------
+# Room status
+# ---------------------------------------------------------------
+
+def setRoomStatus(rooms, roomNum, newStatus):
+    # Changes a room's status code. Returns "" if it worked, or an error message.
+    roomNum = roomNum.strip()
+    newStatus = newStatus.strip().upper()
+    roomIndex = findRoom(rooms, roomNum)
+    if roomIndex == -1:
+        return "Room " + roomNum + " doesn't exist."
+    if newStatus not in STATUS_CODES:
+        return "Status must be one of: " + ", ".join(STATUS_CODES) + "."
+    rooms[roomIndex][3] = newStatus
+    return ""
+
+
+def getAllowedStatuses(bookings, roomNum):
+    # The codes that make sense for a room right now.
+    # A room with a checked-in guest can only be OC or OD.
+    # An empty room can be VC, VD, INS, or OOO (OC/OD come from check-in).
+    if getGuestInRoom(bookings, roomNum) != -1:
+        return ["OC", "OD"]
+    else:
+        return ["VC", "VD", "INS", "OOO"]
+
+
+def changeRoomStatus(rooms, bookings, roomNum, newStatus):
+    # Like setRoomStatus, but also checks the code fits the room's guest.
+    # Returns "" if it worked, or an error message.
+    newStatus = newStatus.strip().upper()
+    if newStatus not in getAllowedStatuses(bookings, roomNum):
+        if getGuestInRoom(bookings, roomNum) != -1:
+            return "Room " + roomNum + " has a guest checked in, so it can only be OC or OD."
+        return "Room " + roomNum + " is empty. OC and OD are set by checking a guest in."
+    return setRoomStatus(rooms, roomNum, newStatus)
+
+
+def getGuestInRoom(bookings, roomNum):
+    # Returns the position of the guest staying in this room now, or -1
+    for i in range(len(bookings)):
+        if bookings[i][2] == roomNum and bookings[i][5] == "yes":
+            return i
+    return -1
+
+
+def showRooms(rooms):
+    # Prints every room with its status code
+    print("\n--- All Rooms ---")
+    print("  Room  Type     Rate       Status")
+    for room in rooms:
+        print("  " + room[0].ljust(5) + " " + room[1].ljust(8) + " " + money(room[2]).ljust(10) + " "
+              + room[3].ljust(4) + " " + describeRoomStatus(room[3]))
+
+
+def showOccupancy(rooms, bookings):
+    # Prints tonight's occupancy, the same number the Night Audit shows
+    today = getToday()
+    print("Occupancy tonight: " + str(calculateOccupancy(rooms, bookings, today)) + "% ("
+          + str(len(getTonightStays(rooms, bookings, today))) + " of "
+          + str(countSellableRooms(rooms)) + " sellable rooms)")
+
+
+def updateStatus(rooms):
+    # Terminal version: change a room to clean, dirty, or occupied
+    print("\n--- Update Room Status ---")
+    showRooms(rooms)
+    print("\nStatus codes:")
+    for i in range(len(STATUS_CODES)):
+        print("  " + STATUS_CODES[i].ljust(4) + " " + STATUS_NAMES[i])
+    roomNum = input("\nRoom number: ").strip()
+    newStatus = input("New status code: ").strip().upper()
+    error = setRoomStatus(rooms, roomNum, newStatus)
+    if error != "":
+        print("Not updated: " + error)
+    else:
+        print("Room " + roomNum + " is now " + newStatus + " (" + describeRoomStatus(newStatus) + ").")
 
 
