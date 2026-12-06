@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{# notfound.html: shown when a page or reservation doesn't exist #}
+{% block title %}Not Found{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Page not found</h1>
+</div>
+<section class="panel">
+  <p>The page or reservation you asked for doesn't exist.</p>
+  <a class="btn btn-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+</section>
+{% endblock %}

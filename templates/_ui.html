@@ -1,0 +1,97 @@
+{# _ui.html: small pieces shared by several pages. Import with:          #}
+{#   {% import "_ui.html" as ui with context %}                            #}
+
+{# A room status code like VD, colored, with its meaning on hover #}
+{% macro statusCode(code) -%}
+  <span class="code code-{{ code | lower }}" title="{{ code | statusName }}">{{ code }}</span>
+{%- endmacro %}
+
+{# The key for the six room status codes #}
+{% macro statusLegend(counts=None, linkFilters=False, current="") %}
+  <ul class="legend" aria-label="Room status codes">
+    {% for item in statusList %}
+      <li>
+        {% if linkFilters %}
+          <a class="legend-item {{ 'is-current' if current == item[0] }}" href="{{ url_for('housekeeping', status=item[0]) }}">
+            {{ statusCode(item[0]) }} {{ item[1] }}{% if counts %} <b>{{ counts[loop.index0] }}</b>{% endif %}
+          </a>
+        {% else %}
+          <span class="legend-item">{{ statusCode(item[0]) }} {{ item[1] }}{% if counts %} <b>{{ counts[loop.index0] }}</b>{% endif %}</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+
+{# Reservation status: Reserved / In-House / Checked Out #}
+{% macro stayTag(checkedIn) -%}
+  <span class="tag tag-{{ checkedIn }}">{{ checkedIn | stayStatus }}</span>
+{%- endmacro %}
+
+{# The action button for a reservation row #}
+{% macro rowAction(row, nextPage) %}
+  {% set i = row[0] %}
+  {% set b = row[1] %}
+  {% if b[5] == 'no' and b[3] > today %}
+    <span class="muted nowrap">Due {{ b[3] | mdy }}</span>
+  {% elif b[5] == 'no' %}
+    <form method="post" action="{{ url_for('checkInPage', index=i) }}">
+      <input type="hidden" name="next" value="{{ nextPage }}">
+      <button class="btn btn-primary btn-sm" type="submit">Check in</button>
+    </form>
+  {% elif b[5] == 'yes' %}
+    <a class="btn btn-sm" href="{{ url_for('checkOutPage', index=i) }}">Check out</a>
+  {% else %}
+    <a class="btn btn-sm btn-quiet" href="{{ url_for('folioPage', index=i) }}">Folio</a>
+  {% endif %}
+{% endmacro %}
+
+{# A reservation table.                                                   #}
+{# rows come from buildRows in app.py:                                   #}
+{# [index, booking, confirmation, nights, roomStatus, roomType, folioTotal] #}
+{% macro reservationTable(rows, nextPage, emptyText, showStatus=True) %}
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="grid">
+        <thead>
+          <tr>
+            <th scope="col">Conf #</th>
+            <th scope="col">Guest</th>
+            <th scope="col">Room</th>
+            <th scope="col">Arrive</th>
+            <th scope="col">Depart</th>
+            <th scope="col" class="num col-nts">Nts</th>
+            {% if showStatus %}<th scope="col">Status</th>{% endif %}
+            <th scope="col" class="num">Folio</th>
+            <th scope="col"><span class="visually-hidden">Action</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            {% set b = row[1] %}
+            <tr>
+              <td class="mono">{{ row[2] }}</td>
+              <td>
+                <span class="strong">{{ b[0] | lastname }}</span>, {{ b[0].split(' ')[0] }}
+                <span class="sub sub-phone">{{ b[1] | phone }}</span>
+              </td>
+              <td class="nowrap">
+                <span class="strong">{{ b[2] }}</span>
+                {% if row[4] %}{{ statusCode(row[4]) }}{% endif %}
+                <span class="sub sub-type">{{ row[5] }}</span>
+              </td>
+              <td class="nowrap">{{ b[3] | mdy }}</td>
+              <td class="nowrap">{{ b[4] | mdy }}</td>
+              <td class="num col-nts">{{ row[3] }}</td>
+              {% if showStatus %}<td>{{ stayTag(b[5]) }}</td>{% endif %}
+              <td class="num">{{ row[6] | money }}</td>
+              <td class="actions">{{ rowAction(row, nextPage) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty">{{ emptyText }}</p>
+  {% endif %}
+{% endmacro %}

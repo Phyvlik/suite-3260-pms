@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!-- CIS 3260 Group 12 - Vivek Patel and Michelle Chavez -->
+<!-- base.html: the layout every page shares (top bar, side nav, main area) -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Front Desk{% endblock %} · {{ hotelName }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="tb-brand" href="{{ url_for('dashboard') }}">
+      <span class="tb-code">{{ propertyCode }}</span>
+      <span class="tb-name">{{ hotelName }}</span>
+    </a>
+
+    <div class="tb-date">
+      <span class="tb-label">Business date</span>
+      <strong>{{ today | shortdate }}, {{ today[0:4] }}</strong>
+    </div>
+
+    <span class="tb-user" title="Logged in as Vivek Patel">{{ userInitials }}</span>
+  </header>
+
+  <div class="shell">
+    <nav class="sidenav" aria-label="Main">
+      <a href="{{ url_for('dashboard') }}" class="{{ 'is-active' if active == 'dashboard' }}">Dashboard</a>
+    </nav>
+
+    <main class="main">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}" role="status">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+
+      <footer class="page-foot">
+        CIS 3260 · Group 12 · Vivek Patel and Michelle Chavez
+      </footer>
+    </main>
+  </div>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

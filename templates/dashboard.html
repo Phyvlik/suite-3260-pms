@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{# dashboard.html: today's KPIs, arrivals, departures, room status, forecast #}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Dashboard</h1>
+  <span class="page-sub">{{ today | longdate }}</span>
+</div>
+
+{# KPI strip. Occupancy, ADR, and RevPAR all count tonight's stays           #}
+{# (getTonightStays), the same as Night Audit and Housekeeping.            #}
+<dl class="kpis">
+  <div>
+    <dt>Occupancy</dt>
+    <dd>{{ occupancy }}%</dd>
+    <span class="kpi-sub">{{ occupiedCount }} of {{ sellableCount }} rooms tonight</span>
+  </div>
+  <div title="Average daily rate: room revenue divided by rooms sold tonight">
+    <dt>ADR</dt>
+    <dd>{{ adr | money }}</dd>
+    <span class="kpi-sub">Room rev {{ roomRevenue | money }}</span>
+  </div>
+  <div title="Revenue per available room: room revenue divided by sellable rooms">
+    <dt>RevPAR</dt>
+    <dd>{{ revpar | money }}</dd>
+    <span class="kpi-sub">ADR × occupancy</span>
+  </div>
+  <div>
+    <dt>Arrivals</dt>
+    <dd>{{ arrivalRows | length }}</dd>
+    <span class="kpi-sub">Due in today</span>
+  </div>
+  <div>
+    <dt>Departures</dt>
+    <dd>{{ departureRows | length }}</dd>
+    <span class="kpi-sub">Due out today</span>
+  </div>
+  <div>
+    <dt>In-House</dt>
+    <dd>{{ inHouseCount }}</dd>
+    <span class="kpi-sub">{{ readyCount }} rooms ready (VC/INS)</span>
+  </div>
+</dl>
+
+{% if occupancy > busyPercent %}
+  <div class="alert alert-info">Occupancy is over {{ busyPercent }}%. New rate quotes include the {{ surchargePercent }}% high-demand adjustment.</div>
+{% endif %}
+{% endblock %}
