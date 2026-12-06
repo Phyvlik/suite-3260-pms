@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{# tapechart.html: rooms as rows, nights as columns.                          #}
+{# Each bar is a booking found by HotelFunctions.getCalendarBars, which uses  #}
+{# the same datesOverlap check that blocks double bookings.                    #}
+{# Click an empty night to start a reservation for that room and date.         #}
+{% block title %}Tape Chart{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Tape Chart</h1>
+  <span class="page-sub">{{ startDate | shortdate }} to {{ endDate | shortdate }} · {{ chartDays }} nights</span>
+  <div class="page-actions">
+    {% if startDate > today %}
+      <a class="btn btn-sm" href="{{ url_for('tapeChart', start=previousStart) }}">Previous</a>
+      <a class="btn btn-sm" href="{{ url_for('tapeChart') }}">Today</a>
+    {% endif %}
+    <a class="btn btn-sm" href="{{ url_for('tapeChart', start=nextStart) }}">Next {{ chartDays }}</a>
+  </div>
+</div>
+
+<div class="tape-legend">
+  <span class="legend-item"><span class="swatch swatch-reserved"></span> Reserved</span>
+  <span class="legend-item"><span class="swatch swatch-inhouse"></span> In-House</span>
+  <span class="legend-item"><span class="swatch swatch-today"></span> Today</span>
+  <span class="legend-item"><span class="swatch swatch-weekend"></span> Fri/Sat night</span>
+  <span class="legend-sep"></span>
+  {{ ui.statusLegend() }}
+</div>
+
+<div class="tape-scroll">
+  <div class="tape" style="--days: {{ chartDays }}">
+    <div class="tape-row tape-head">
+      <div class="tape-room">Room</div>
+      {% for day in days %}
+        <div class="tape-day {{ 'is-weekend' if weekendColumns[loop.index0] }} {{ 'is-today' if day == today }}">
+          <span>{{ (day | shortdate)[:2] }}</span>
+          <strong>{{ day[5:7] | int }}/{{ day[8:10] | int }}</strong>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% for row in rows %}
+      {% set room = row[0] %}
+      <div class="tape-row">
+        <div class="tape-room">
+          <span class="strong">{{ room[0] }}</span>
+          <span class="muted">{{ room[1][:3] | upper }}</span>
+          {{ ui.statusCode(room[3]) }}
+        </div>
+
+        {# Empty nights: every cell links to a new reservation for that night #}
+        {% for day in days %}
+          {% if room[3] == 'OOO' %}
+            <span class="tape-cell is-ooo {{ 'is-weekend' if weekendColumns[loop.index0] }} {{ 'is-today' if day == today }}"
+                  style="grid-column: {{ loop.index + 1 }}"></span>
+          {% else %}
+            <a class="tape-cell {{ 'is-weekend' if weekendColumns[loop.index0] }} {{ 'is-today' if day == today }}"
+               style="grid-column: {{ loop.index + 1 }}"
+               href="{{ url_for('book', room=room[0], checkIn=day) }}">
+              <span class="visually-hidden">New reservation, room {{ room[0] }}, {{ day | shortdate }}</span>
+            </a>
+          {% endif %}
+        {% endfor %}
+
+        {# Booking bars: [bookingPosition, startColumn, nightsShown, startsBefore, endsAfter] #}
+        {% for bar in row[1] %}
+          {% set b = bookings[bar[0]] %}
+          <a class="tape-bar {{ 'is-inhouse' if b[5] == 'yes' else 'is-reserved' }} {{ 'starts-before' if bar[3] }} {{ 'ends-after' if bar[4] }}"
+             style="grid-column: {{ bar[1] + 2 }} / span {{ bar[2] }}"
+             href="{{ url_for('reservations', q=confirmationNumber(bookings, bar[0])) }}"
+             title="{{ confirmationNumber(bookings, bar[0]) }} · {{ b[0] }} · {{ b[5] | stayStatus }} · {{ b[3] | mdy }} to {{ b[4] | mdy }}">
+            {{ b[0] | lastname }} · {{ nightsOf(b) }}n
+          </a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

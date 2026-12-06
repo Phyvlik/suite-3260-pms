@@ -365,6 +365,51 @@ def renderFolio(rooms, bookings, index, mode):
 
 
 # ---------------------------------------------------------------
+# Tape chart
+# ---------------------------------------------------------------
+
+@app.route("/tape-chart")
+def tapeChart():
+    rooms, bookings = loadData()
+    today = HotelFunctions.getToday()
+
+    # Page forward or back two weeks at a time (never before today)
+    startDate = request.args.get("start", today)
+    if not HotelFunctions.isValidDate(startDate) or startDate < today:
+        startDate = today
+
+    days = HotelFunctions.getNextDays(startDate, TAPE_CHART_DAYS)
+
+    # One row per room: [room, bars] where bars come from getCalendarBars,
+    # which uses the same datesOverlap check that blocks double bookings
+    rows = []
+    for room in rooms:
+        rows.append([room, HotelFunctions.getCalendarBars(bookings, room[0], startDate, TAPE_CHART_DAYS)])
+
+    weekendColumns = []
+    for day in days:
+        weekendColumns.append(HotelFunctions.isWeekendNight(day))
+
+    previousStart = HotelFunctions.addDays(startDate, -TAPE_CHART_DAYS)
+    if previousStart < today:
+        previousStart = today
+
+    return render_template(
+        "tapechart.html",
+        active="tapechart",
+        bookings=bookings,
+        rows=rows,
+        days=days,
+        weekendColumns=weekendColumns,
+        startDate=startDate,
+        endDate=days[-1],
+        nextStart=HotelFunctions.addDays(startDate, TAPE_CHART_DAYS),
+        previousStart=previousStart,
+        chartDays=TAPE_CHART_DAYS,
+    )
+
+
+# ---------------------------------------------------------------
 # New reservation
 # ---------------------------------------------------------------
 

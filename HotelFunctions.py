@@ -274,6 +274,33 @@ def printAlternatives(rooms, bookings, roomNum, checkIn, checkOut):
         print("Room " + roomNum + " is not open for that many nights in the next " + str(SEARCH_DAYS) + " days.")
 
 
+def getCalendarBars(bookings, roomNum, startDate, days):
+    # Finds the bookings to draw on the availability calendar for one room.
+    # The calendar shows "days" nights starting at startDate.
+    # Returns a 2D list, one row per bar:
+    #   [bookingPosition, startColumn, nightsShown, startsBefore, endsAfter]
+    #   startColumn is 0 for the first night on the calendar.
+    #   startsBefore / endsAfter are True when the stay runs past the calendar edge.
+    endDate = addDays(startDate, days)
+    bars = []
+    for i in range(len(bookings)):
+        booking = bookings[i]
+        if booking[2] == roomNum and booking[5] != "out":
+            # Same overlap rule that blocks double bookings
+            if datesOverlap(booking[3], booking[4], startDate, endDate):
+                # Cut the stay down to the part that fits on the calendar
+                firstNight = booking[3]
+                if firstNight < startDate:
+                    firstNight = startDate
+                lastDay = booking[4]
+                if lastDay > endDate:
+                    lastDay = endDate
+                startColumn = countNights(startDate, firstNight)
+                nightsShown = countNights(firstNight, lastDay)
+                bars.append([i, startColumn, nightsShown, booking[3] < startDate, booking[4] > endDate])
+    return bars
+
+
 # ---------------------------------------------------------------
 # Occupancy, nights, and pricing
 # ---------------------------------------------------------------
