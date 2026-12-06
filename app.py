@@ -553,6 +553,33 @@ def book():
     )
 
 
+# ---------------------------------------------------------------
+# Night audit
+# ---------------------------------------------------------------
+
+@app.route("/night-audit")
+def nightAudit():
+    rooms, bookings = loadData()
+    today = HotelFunctions.getToday()
+    return render_template(
+        "nightaudit.html",
+        active="nightaudit",
+        occupancy=HotelFunctions.calculateOccupancy(rooms, bookings, HotelFunctions.getToday()),
+        occupiedCount=len(HotelFunctions.getTonightStays(rooms, bookings, HotelFunctions.getToday())),
+        sellableCount=HotelFunctions.countSellableRooms(rooms),
+        roomRevenue=HotelFunctions.calculateRoomRevenue(rooms, bookings, today),
+        adr=HotelFunctions.calculateADR(rooms, bookings, today),
+        revpar=HotelFunctions.calculateRevPAR(rooms, bookings, today),
+        stayRevenue=HotelFunctions.calculateRevenue(rooms, bookings),
+        readyCount=len(HotelFunctions.getReadyRooms(rooms)),
+        statusCounts=HotelFunctions.countRoomsByStatus(rooms),
+        toClean=HotelFunctions.getRoomsToClean(rooms),
+        arrivalRows=buildRows(rooms, bookings, HotelFunctions.getArrivals(bookings, today)),
+        departureRows=buildRows(rooms, bookings, HotelFunctions.getDepartures(bookings, today)),
+        inHouseRows=buildRows(rooms, bookings, HotelFunctions.getInHouse(bookings)),
+    )
+
+
 @app.errorhandler(404)
 def notFound(error):
     return render_template("notfound.html", active=""), 404

@@ -41,6 +41,7 @@
       <a href="{{ url_for('reservations') }}" class="{{ 'is-active' if active == 'reservations' }}">Reservations</a>
       <a href="{{ url_for('tapeChart') }}" class="{{ 'is-active' if active == 'tapechart' }}">Tape Chart</a>
       <a href="{{ url_for('housekeeping') }}" class="{{ 'is-active' if active == 'housekeeping' }}">Housekeeping <span class="count">{{ navToClean }}</span></a>
+      <a href="{{ url_for('nightAudit') }}" class="{{ 'is-active' if active == 'nightaudit' }}">Night Audit</a>
     </nav>
 
     <main class="main">

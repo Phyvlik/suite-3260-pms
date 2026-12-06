@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{# nightaudit.html: end-of-day summary, same data as the terminal night audit #}
+{% block title %}Night Audit{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Night Audit</h1>
+  <span class="page-sub">Business date {{ today | longdate }}</span>
+  <div class="page-actions no-print">
+    <button class="btn btn-sm" type="button" onclick="window.print()">Print audit</button>
+  </div>
+</div>
+
+<dl class="kpis">
+  <div><dt>Occupancy</dt><dd>{{ occupancy }}%</dd><span class="kpi-sub">{{ occupiedCount }} of {{ sellableCount }} rooms tonight</span></div>
+  <div><dt>Room revenue</dt><dd>{{ roomRevenue | money }}</dd><span class="kpi-sub">Before tax</span></div>
+  <div><dt>ADR</dt><dd>{{ adr | money }}</dd><span class="kpi-sub">Revenue ÷ rooms sold</span></div>
+  <div><dt>RevPAR</dt><dd>{{ revpar | money }}</dd><span class="kpi-sub">Revenue ÷ sellable</span></div>
+  <div><dt>Rooms ready</dt><dd>{{ readyCount }}</dd><span class="kpi-sub">VC + INS</span></div>
+  <div><dt>Stay revenue</dt><dd>{{ stayRevenue | money }}</dd><span class="kpi-sub">Current + finished stays</span></div>
+</dl>
+
+<div class="grid-2">
+  <section class="panel">
+    <header class="panel-head"><h2>Room status</h2></header>
+    <table class="grid grid-compact">
+      <tbody>
+        {% for item in statusList %}
+          <tr>
+            <td class="code-cell">{{ ui.statusCode(item[0]) }}</td>
+            <td>{{ item[1] }}</td>
+            <td class="num strong">{{ statusCounts[loop.index0] }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <header class="panel-head"><h2>Housekeeping <span class="count">{{ toClean | length }}</span></h2></header>
+    {% if toClean %}
+      <table class="grid grid-compact">
+        <tbody>
+          {% for room in toClean %}
+            <tr>
+              <td class="strong">{{ room[0] }}</td>
+              <td>{{ room[1] }}</td>
+              <td>{{ ui.statusCode(room[3]) }} {{ room[3] | statusName }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="empty">Every room is clean.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <header class="panel-head"><h2>Arrivals not checked in <span class="count">{{ arrivalRows | length }}</span></h2></header>
+  {{ ui.reservationTable(arrivalRows, url_for('nightAudit'), "All arrivals are checked in.", False) }}
+</section>
+
+<section class="panel">
+  <header class="panel-head"><h2>Departures not checked out <span class="count">{{ departureRows | length }}</span></h2></header>
+  {{ ui.reservationTable(departureRows, url_for('nightAudit'), "All departures are checked out.", False) }}
+</section>
+
+<section class="panel">
+  <header class="panel-head"><h2>In-House <span class="count">{{ inHouseRows | length }}</span></h2></header>
+  {{ ui.reservationTable(inHouseRows, url_for('nightAudit'), "No guests in house.", False) }}
+</section>
+{% endblock %}
