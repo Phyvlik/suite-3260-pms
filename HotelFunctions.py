@@ -305,6 +305,33 @@ def calculateOccupancy(rooms, bookings, businessDate):
     return round(len(getTonightStays(rooms, bookings, businessDate)) / sellable * 100, 1)
 
 
+def calculateRoomRevenue(rooms, bookings, businessDate):
+    # Room revenue (before tax) for the night of businessDate: that night's
+    # rate for every stay, using the same smart pricing as the folios
+    revenue = 0
+    for i in getTonightStays(rooms, bookings, businessDate):
+        room = rooms[findRoom(rooms, bookings[i][2])]
+        revenue = revenue + getNightRate(room, rooms, bookings, businessDate)
+    return round(revenue, 2)
+
+
+def calculateADR(rooms, bookings, businessDate):
+    # ADR (average daily rate) = room revenue / rooms sold that night
+    sold = len(getTonightStays(rooms, bookings, businessDate))
+    if sold == 0:
+        return 0
+    return round(calculateRoomRevenue(rooms, bookings, businessDate) / sold, 2)
+
+
+def calculateRevPAR(rooms, bookings, businessDate):
+    # RevPAR (revenue per available room) = room revenue / rooms that can be sold.
+    # It always equals ADR x occupancy.
+    sellable = countSellableRooms(rooms)
+    if sellable == 0:
+        return 0
+    return round(calculateRoomRevenue(rooms, bookings, businessDate) / sellable, 2)
+
+
 def countNights(checkIn, checkOut):
     # Number of nights between two dates
     # Extra skill: outside class - subtracting datetime dates
@@ -846,3 +873,128 @@ def updateStatus(rooms):
         print("Room " + roomNum + " is now " + newStatus + " (" + describeRoomStatus(newStatus) + ").")
 
 
+# ---------------------------------------------------------------
+# Daily report
+# ---------------------------------------------------------------
+
+def getArrivals(bookings, today):
+    # Positions of guests due to arrive today who have not checked in yet
+    arrivals = []
+    for i in range(len(bookings)):
+        if bookings[i][3] == today and bookings[i][5] == "no":
+            arrivals.append(i)
+    return arrivals
+
+
+def getDepartures(bookings, today):
+    # Positions of guests due to leave today who have not checked out yet
+    departures = []
+    for i in range(len(bookings)):
+        if bookings[i][4] == today and bookings[i][5] == "yes":
+            departures.append(i)
+    return departures
+
+
+def getInHouse(bookings):
+    # Positions of every guest staying at the hotel right now
+    inHouse = []
+    for i in range(len(bookings)):
+        if bookings[i][5] == "yes":
+            inHouse.append(i)
+    return inHouse
+
+
+def getRoomsByStatus(rooms, status):
+    # Returns a list of rooms that have this status
+    matches = []
+    for room in rooms:
+        if room[3] == status:
+            matches.append(room)
+    return matches
+
+
+def calculateRevenue(rooms, bookings):
+    # Room revenue (before tax) from guests staying now plus finished stays
+    revenue = 0
+    for i in range(len(bookings)):
+        if bookings[i][5] == "yes" or bookings[i][5] == "out":
+            bill = getBookingBill(rooms, bookings, i)
+            revenue = revenue + bill[5]
+    return round(revenue, 2)
+
+
+def projectOccupancy(rooms, bookings, startDate, days):
+    # Returns a list with the booked occupancy % for each night, starting at startDate.
+    # Each night uses calculateOccupancy, the same rule as tonight's number.
+    percents = []
+    for night in getNextDays(startDate, days):
+        percents.append(calculateOccupancy(rooms, bookings, night))
+    return percents
+
+
+def projectRevenue(rooms, bookings, startDate, days):
+    # Returns a list with the room revenue (before tax) booked for each night.
+    # Each night uses calculateRoomRevenue, the same rule as tonight's number.
+    totals = []
+    for night in getNextDays(startDate, days):
+        totals.append(calculateRoomRevenue(rooms, bookings, night))
+    return totals
+
+
+def countRoomsByStatus(rooms):
+    # Returns a list of counts that lines up with STATUS_CODES,
+    # like [5, 2, 1, 1, 2, 1] for VC, VD, OC, OD, INS, OOO
+    counts = []
+    for code in STATUS_CODES:
+        counts.append(len(getRoomsByStatus(rooms, code)))
+    return counts
+
+
+def dailyReport(rooms, bookings):
+    # Terminal version of the night audit: the end-of-day summary for the front desk
+    today = getToday()
+    arrivals = getArrivals(bookings, today)
+    departures = getDepartures(bookings, today)
+    inHouse = getInHouse(bookings)
+    toClean = getRoomsToClean(rooms)
+    statusCounts = countRoomsByStatus(rooms)
+
+    print("\n========== Night Audit: " + today + " ==========")
+    print("Occupancy:      " + str(calculateOccupancy(rooms, bookings, today)) + "% ("
+          + str(len(getTonightStays(rooms, bookings, today))) + " of "
+          + str(countSellableRooms(rooms)) + " sellable rooms tonight)")
+    print("Room revenue:   " + money(calculateRoomRevenue(rooms, bookings, today)) + " (before tax)")
+    print("ADR:            " + money(calculateADR(rooms, bookings, today)))
+    print("RevPAR:         " + money(calculateRevPAR(rooms, bookings, today)))
+    print("Rooms ready:    " + str(len(getReadyRooms(rooms))) + " (VC + INS)")
+    print("Revenue from current and finished stays: " + money(calculateRevenue(rooms, bookings)) + " (before tax)")
+
+    print("\nRoom status:")
+    for i in range(len(STATUS_CODES)):
+        print("  " + STATUS_CODES[i].ljust(4) + " " + STATUS_NAMES[i].ljust(15) + " " + str(statusCounts[i]))
+
+    print("\nArrivals (" + str(len(arrivals)) + "):")
+    if len(arrivals) == 0:
+        print("  None")
+    for i in arrivals:
+        print("  " + getConfirmationNumber(bookings, i) + "  " + bookings[i][0] + " - room " + bookings[i][2])
+
+    print("\nDepartures (" + str(len(departures)) + "):")
+    if len(departures) == 0:
+        print("  None")
+    for i in departures:
+        print("  " + getConfirmationNumber(bookings, i) + "  " + bookings[i][0] + " - room " + bookings[i][2])
+
+    print("\nIn-House (" + str(len(inHouse)) + "):")
+    if len(inHouse) == 0:
+        print("  None")
+    for i in inHouse:
+        print("  " + getConfirmationNumber(bookings, i) + "  " + bookings[i][0] + " - room "
+              + bookings[i][2] + " until " + bookings[i][4])
+
+    print("\nHousekeeping (" + str(len(toClean)) + " to clean):")
+    if len(toClean) == 0:
+        print("  None")
+    for room in toClean:
+        print("  Room " + room[0] + " (" + room[1] + ") " + room[3])
+    print("==============================================")
