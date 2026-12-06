@@ -1031,3 +1031,22 @@ a.tape-cell:hover { background: var(--oc-bg); }
   .receipt-title { text-align: left; }
   .page-actions { margin-left: 0; }
 }
+
+/* ---------- Printing a folio or the night audit ---------- */
+@media print {
+  @page { margin: 14mm; }
+
+  body { background: #fff; color: #000; font-size: 11.5px; }
+  .topbar, .sidenav, .no-print, .page-foot, .alert, .page-actions { display: none !important; }
+  .shell { display: block; }
+  .main { padding: 0; }
+  .panel, .kpis { border-color: #999; break-inside: avoid; }
+  .panel-head { background: #fff; }
+  .grid th { background: #fff; }
+  .grid .actions { display: none; }
+  a { color: inherit; text-decoration: none; }
+
+  .receipt { max-width: none; padding: 0; border: 0; }
+  .receipt-head, .receipt-lines th, .receipt-sum td, .receipt-balance td { border-color: #000; }
+  .receipt-info dt, .receipt-foot, .receipt-adj td, .muted { color: #444; }
+}
