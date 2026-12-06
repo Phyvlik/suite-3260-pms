@@ -364,6 +364,94 @@ def renderFolio(rooms, bookings, index, mode):
     return render_template("folio.html", active=navItem, mode=mode, **folio)
 
 
+# ---------------------------------------------------------------
+# New reservation
+# ---------------------------------------------------------------
+
+@app.route("/book", methods=["GET", "POST"])
+def book():
+    rooms, bookings = loadData()
+    today = HotelFunctions.getToday()
+
+    # Default form values: tonight for one night, unless the link
+    # (for example from the tape chart) asked for a room or dates
+    form = {
+        "name": "",
+        "phone": "",
+        "room": request.args.get("room", ""),
+        "checkIn": today,
+        "checkOut": HotelFunctions.addDays(today, 1),
+    }
+    askedCheckIn = request.args.get("checkIn", "")
+    askedCheckOut = request.args.get("checkOut", "")
+    if HotelFunctions.isValidDate(askedCheckIn) and askedCheckIn >= today:
+        form["checkIn"] = askedCheckIn
+        form["checkOut"] = HotelFunctions.addDays(askedCheckIn, 1)
+        if HotelFunctions.isValidDate(askedCheckOut) and askedCheckOut > askedCheckIn:
+            form["checkOut"] = askedCheckOut
+
+    error = ""
+    quote = None
+    quoteRoom = None
+    charges = []
+    adjustments = None
+    suggestions = None     # the list from findAlternatives, when the room is taken
+    requestedRoom = None
+    otherOpenRooms = []    # open rooms of other types, if no same-type room is free
+
+    if request.method == "POST":
+        for field in form:
+            form[field] = request.form.get(field, "").strip()
+        action = request.form.get("action", "quote")
+
+        # Same checks as the terminal version, including double bookings
+        error = HotelFunctions.validateBooking(rooms, bookings, form["name"], form["phone"],
+                                               form["room"], form["checkIn"], form["checkOut"], today)
+
+        if error == "" and action == "confirm":
+            HotelFunctions.addBooking(bookings, form["name"], form["phone"], form["room"],
+                                      form["checkIn"], form["checkOut"])
+            saveData(rooms, bookings)
+            confirmation = HotelFunctions.getConfirmationNumber(bookings, len(bookings) - 1)
+            flash("Reservation " + confirmation + " booked: " + form["name"] + ", room " + form["room"]
+                  + ", " + shortDateFilter(form["checkIn"]) + " to " + shortDateFilter(form["checkOut"]) + ".",
+                  "success")
+            return redirect(url_for("reservations", q=confirmation))
+
+        if error == "":
+            # Show the rate quote before booking
+            quoteRoom = rooms[HotelFunctions.findRoom(rooms, form["room"])]
+            quote = HotelFunctions.quoteStay(quoteRoom, rooms, bookings, form["checkIn"], form["checkOut"])
+            charges = HotelFunctions.getNightlyCharges(quoteRoom, rooms, bookings, form["checkIn"], form["checkOut"])
+            adjustments = HotelFunctions.summarizeCharges(charges)
+        elif (HotelFunctions.isValidDate(form["checkIn"]) and HotelFunctions.isValidDate(form["checkOut"])
+              and form["checkIn"] < form["checkOut"]
+              and HotelFunctions.findRoom(rooms, form["room"]) != -1
+              and not HotelFunctions.isAvailable(bookings, form["room"], form["checkIn"], form["checkOut"])):
+            # The room is taken: suggest same-type rooms and the room's next open dates
+            suggestions = HotelFunctions.findAlternatives(rooms, bookings, form["room"],
+                                                          form["checkIn"], form["checkOut"])
+            requestedRoom = rooms[HotelFunctions.findRoom(rooms, form["room"])]
+            if len(suggestions[0]) == 0:
+                otherOpenRooms = HotelFunctions.getAvailableRooms(rooms, bookings, form["checkIn"], form["checkOut"])
+
+    return render_template(
+        "book.html",
+        active="book",
+        rooms=rooms,
+        form=form,
+        error=error,
+        quote=quote,
+        quoteRoom=quoteRoom,
+        charges=charges,
+        adjustments=adjustments,
+        suggestions=suggestions,
+        requestedRoom=requestedRoom,
+        otherOpenRooms=otherOpenRooms,
+        occupancy=HotelFunctions.calculateOccupancy(rooms, bookings, HotelFunctions.getToday()),
+    )
+
+
 @app.errorhandler(404)
 def notFound(error):
     return render_template("notfound.html", active=""), 404

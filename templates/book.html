@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{# book.html: new reservation. Step 1 shows a rate quote, step 2 books it. #}
+{% block title %}New Reservation{% endblock %}
+
+{# A small button that re-quotes the form for a different room or dates #}
+{% macro quoteButton(roomNum, checkIn, checkOut) %}
+  <form method="post" action="{{ url_for('book') }}">
+    <input type="hidden" name="name" value="{{ form.name }}">
+    <input type="hidden" name="phone" value="{{ form.phone }}">
+    <input type="hidden" name="room" value="{{ roomNum }}">
+    <input type="hidden" name="checkIn" value="{{ checkIn }}">
+    <input type="hidden" name="checkOut" value="{{ checkOut }}">
+    <button class="btn btn-sm" type="submit" name="action" value="quote">Quote</button>
+  </form>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <h1>New Reservation</h1>
+  <span class="page-sub">Occupancy {{ occupancy }}%</span>
+</div>
+
+<div class="split">
+  <section class="panel">
+    <header class="panel-head"><h2>Stay details</h2></header>
+    {% if error %}
+      <div class="alert alert-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('book') }}" class="form">
+      <div class="form-row">
+        <label class="field">
+          <span>Arrival</span>
+          <input type="date" name="checkIn" value="{{ form.checkIn }}" min="{{ today }}" required>
+        </label>
+        <label class="field">
+          <span>Departure</span>
+          <input type="date" name="checkOut" value="{{ form.checkOut }}" min="{{ today }}" required>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Room</span>
+        <select name="room" required>
+          <option value="">Select a room</option>
+          {% for room in rooms %}
+            <option value="{{ room[0] }}" {{ 'selected' if room[0] == form.room }} {{ 'disabled' if room[3] == 'OOO' }}>
+              {{ room[0] }} · {{ room[1] }} · {{ room[2] | money }} · {{ room[3] }}{{ ' (out of order)' if room[3] == 'OOO' }}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <div class="form-row">
+        <label class="field">
+          <span>Guest name</span>
+          <input type="text" name="name" value="{{ form.name }}" autocomplete="off" maxlength="40" required>
+        </label>
+        <label class="field">
+          <span>Phone</span>
+          <input type="tel" name="phone" value="{{ form.phone }}" placeholder="(404) 555-0123" required>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" name="action" value="quote">Get rate quote</button>
+      </div>
+    </form>
+  </section>
+
+  <div>
+    {% if quote %}
+      {# quote: [nights, weekdayNights, weekdayRate, weekendNights, weekendRate, subtotal, tax, total] #}
+      {# charges: one row per night [night, baseRate, reason, rateCharged]                           #}
+      <section class="panel">
+        <header class="panel-head">
+          <h2>Rate quote</h2>
+          <span class="muted">Room {{ quoteRoom[0] }} · {{ quoteRoom[1] }}</span>
+        </header>
+        <p class="quote-guest">
+          <span class="strong">{{ form.name }}</span> · {{ form.checkIn | mdy }} to {{ form.checkOut | mdy }} · {{ quote[0] }} night{{ 's' if quote[0] != 1 }}
+        </p>
+        <table class="grid grid-compact">
+          <thead>
+            <tr><th scope="col">Night</th><th scope="col" class="num">Base</th><th scope="col">Adjustment</th><th scope="col" class="num">Rate</th></tr>
+          </thead>
+          <tbody>
+            {% for charge in charges %}
+              <tr>
+                <td>{{ charge[0] | shortdate }}</td>
+                <td class="num">{{ charge[1] | money }}</td>
+                <td>{% if charge[2] %}{{ charge[2] }} +{{ surchargePercent }}%{% else %}<span class="muted">None</span>{% endif %}</td>
+                <td class="num">{{ charge[3] | money }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <table class="totals">
+          <tr><td>Room charges</td><td class="num">{{ adjustments[0] | money }}</td></tr>
+          {% if adjustments[1] > 0 %}<tr><td>Weekend adjustment</td><td class="num">{{ adjustments[1] | money }}</td></tr>{% endif %}
+          {% if adjustments[2] > 0 %}<tr><td>High-demand adjustment</td><td class="num">{{ adjustments[2] | money }}</td></tr>{% endif %}
+          <tr><td>Tax {{ taxPercent }}%</td><td class="num">{{ quote[6] | money }}</td></tr>
+          <tr class="totals-grand"><td>Total</td><td class="num">{{ quote[7] | money }}</td></tr>
+        </table>
+        <form method="post" action="{{ url_for('book') }}" class="form-actions">
+          {% for field in ['name', 'phone', 'room', 'checkIn', 'checkOut'] %}
+            <input type="hidden" name="{{ field }}" value="{{ form[field] }}">
+          {% endfor %}
+          <button class="btn btn-primary" type="submit" name="action" value="confirm">Book reservation</button>
+          <span class="muted">Change the form and get a new quote to edit.</span>
+        </form>
+      </section>
+
+    {% elif suggestions %}
+      {# suggestions comes from HotelFunctions.findAlternatives: [sameTypeRooms, nextCheckIn, nextCheckOut] #}
+      <section class="panel">
+        <header class="panel-head">
+          <h2>Room {{ requestedRoom[0] }} not available</h2>
+          <span class="muted">{{ form.checkIn | mdy }} to {{ form.checkOut | mdy }}</span>
+        </header>
+
+        <p class="alert alert-error room-404" role="status">Room 404: not found</p>
+
+        <h3 class="subhead">Same dates, other {{ requestedRoom[1] }} rooms</h3>
+        {% set openRooms = suggestions[0] if suggestions[0] else otherOpenRooms %}
+        {% if not suggestions[0] %}
+          <p class="muted">No other {{ requestedRoom[1] }} rooms are open. Other room types:</p>
+        {% endif %}
+        {% if openRooms %}
+          <table class="grid grid-compact">
+            <tbody>
+              {% for room in openRooms %}
+                <tr>
+                  <td class="strong">{{ room[0] }}</td>
+                  <td>{{ room[1] }}</td>
+                  <td>{{ ui.statusCode(room[3]) }}</td>
+                  <td class="num">{{ room[2] | money }}</td>
+                  <td class="actions">{{ quoteButton(room[0], form.checkIn, form.checkOut) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="empty">No rooms are open for these dates.</p>
+        {% endif %}
+
+        <h3 class="subhead">Room {{ requestedRoom[0] }}, next open dates</h3>
+        {% if suggestions[1] %}
+          <table class="grid grid-compact">
+            <tbody>
+              <tr>
+                <td>{{ suggestions[1] | shortdate }} to {{ suggestions[2] | shortdate }}</td>
+                <td class="muted">Same number of nights</td>
+                <td class="actions">{{ quoteButton(requestedRoom[0], suggestions[1], suggestions[2]) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        {% else %}
+          <p class="empty">Not open for that many nights in the next 60 days.</p>
+        {% endif %}
+      </section>
+
+    {% else %}
+      <section class="panel">
+        <header class="panel-head"><h2>Rate rules</h2></header>
+        <table class="grid grid-compact">
+          <tbody>
+            <tr><td>Fri/Sat nights</td><td>+{{ surchargePercent }}% on the base rate</td></tr>
+            <tr><td>Night over {{ busyPercent }}% booked</td><td>+{{ surchargePercent }}% that night (applied once)</td></tr>
+            <tr><td>Tax</td><td>{{ taxPercent }}% of room charges</td></tr>
+            <tr><td>Double bookings</td><td>Blocked, with suggested rooms and dates</td></tr>
+            <tr><td>OOO rooms</td><td>Can't be booked</td></tr>
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
