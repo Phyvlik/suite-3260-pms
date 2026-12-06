@@ -84,5 +84,64 @@
       </tbody>
     </table>
   </section>
+
+  {# Forecast charts start tomorrow. Drawn by static/charts.js with Chart.js. #}
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Occupancy forecast</h2>
+      <span class="muted">Next {{ chartLabels | length }} nights · avg {{ chartOccupancyAverage }}%</span>
+    </header>
+    <div class="chart-box">
+      <canvas id="occupancyChart" role="img"
+              aria-label="Booked occupancy for the next 30 nights, average {{ chartOccupancyAverage }} percent"></canvas>
+    </div>
+    <details class="chart-table">
+      <summary>Table</summary>
+      <table class="grid grid-compact">
+        <tbody>
+          {% for i in range(chartLabels | length) %}
+            <tr><td>{{ chartFullLabels[i] }}</td><td class="num">{{ chartOccupancy[i] }}%</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </section>
+
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Revenue forecast</h2>
+      <span class="muted">{{ chartRevenueTotal | money }} on the books</span>
+    </header>
+    <div class="chart-box">
+      <canvas id="revenueChart" role="img"
+              aria-label="Booked room revenue for the next 30 nights, total {{ chartRevenueTotal | money }}"></canvas>
+    </div>
+    <details class="chart-table">
+      <summary>Table</summary>
+      <table class="grid grid-compact">
+        <tbody>
+          {% for i in range(chartLabels | length) %}
+            <tr><td>{{ chartFullLabels[i] }}</td><td class="num">{{ chartRevenue[i] | money }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+  {# The chart numbers, handed to charts.js as JSON #}
+  <script id="chart-data" type="application/json">
+    {{ {
+      "labels": chartLabels,
+      "fullLabels": chartFullLabels,
+      "occupancy": chartOccupancy,
+      "revenue": chartRevenue,
+      "busyPercent": busyPercent
+    } | tojson }}
+  </script>
+  <!-- Extra skill: outside class - Chart.js loaded from a CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='charts.js') }}" defer></script>
 {% endblock %}
