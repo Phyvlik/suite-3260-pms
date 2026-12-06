@@ -7,7 +7,7 @@
 #
 #     python reset_data.py
 #
-# The dates are worked out from today's date, so the demo tells the same
+# Every date is worked out from today's date, so the demo tells the same
 # story whatever day we run it:
 #   - one guest arriving today and two guests departing today
 #   - four guests in house, including a 6-night stay
@@ -16,6 +16,9 @@
 #   - two more weekend stays the week after
 #   - room 303 out of order (OOO)
 # Every guest is made up and every phone number is a fake 555 number.
+#
+# The website on Vercel also calls writeDemoData() when it starts, so the
+# live demo always starts from that day's date.
 
 import FileManager
 import HotelFunctions
@@ -97,15 +100,21 @@ def buildBookings(today):
     return bookings
 
 
-def main():
-    today = HotelFunctions.getToday()
+def writeDemoData(roomsFile, bookingsFile, today):
+    # Writes the demo rooms and bookings, with dates counted from today
     rooms = []
     for room in ROOMS:
         rooms.append(list(room))
     bookings = buildBookings(today)
 
-    FileManager.saveRooms(ROOMS_FILE, rooms)
-    FileManager.saveBookings(BOOKINGS_FILE, bookings)
+    FileManager.saveRooms(roomsFile, rooms)
+    FileManager.saveBookings(bookingsFile, bookings)
+    return [rooms, bookings]
+
+
+def main():
+    today = HotelFunctions.getToday()
+    rooms, bookings = writeDemoData(ROOMS_FILE, BOOKINGS_FILE, today)
 
     busyFriday = findBusyFriday(today)
     print("Demo data reset for " + HotelFunctions.formatDate(today) + ": "
@@ -115,4 +124,6 @@ def main():
           + " (over 80% booked, high-demand pricing).")
 
 
-main()
+# Only reset when this file is run, not when app.py imports it
+if __name__ == "__main__":
+    main()

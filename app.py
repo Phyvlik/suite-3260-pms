@@ -16,13 +16,14 @@
 # Then open http://127.0.0.1:5000 in a browser.
 
 import os
-import shutil
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
 import FileManager
 import HotelFunctions
+import reset_data
 
 # The CSS and JavaScript files live in public/static so Vercel can serve them
 # directly. Locally, Flask serves the same folder at /static.
@@ -33,19 +34,31 @@ app.secret_key = os.environ.get("SECRET_KEY", "cis3260-group12-dev-key")
 # Build full paths to the data files so the site works from any folder
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Vercel sets the VERCEL environment variable. Its file system is read-only
-# except for /tmp, so there we copy the data files to /tmp when the site
-# starts and read and write the copies. Locally we use data/ as normal.
+# except for /tmp, so there the data files live in /tmp. Locally we use data/.
 ON_VERCEL = os.environ.get("VERCEL") is not None
 if ON_VERCEL:
     DATA_DIR = "/tmp"
-    for fileName in ["rooms.txt", "bookings.txt"]:
-        copyPath = os.path.join(DATA_DIR, fileName)
-        if not os.path.exists(copyPath):
-            shutil.copyfile(os.path.join(BASE_DIR, "data", fileName), copyPath)
 else:
     DATA_DIR = os.path.join(BASE_DIR, "data")
 ROOMS_FILE = os.path.join(DATA_DIR, "rooms.txt")
 BOOKINGS_FILE = os.path.join(DATA_DIR, "bookings.txt")
+
+
+def getEasternToday():
+    # Today's date in the hotel's time zone (Atlanta, US Eastern).
+    # Vercel's servers run on UTC, which would start tomorrow at 7 or 8 pm.
+    return datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+
+
+if ON_VERCEL:
+    # Every page asks HotelFunctions.getToday() for the business date, so on
+    # Vercel we point it at the Eastern date instead of the server's UTC date
+    HotelFunctions.getToday = getEasternToday
+    # A new server starts with an empty /tmp. Write fresh demo data counted
+    # from today, so the live demo always has arrivals, departures, and the
+    # busy weekend. The data stays until Vercel starts a new server.
+    if not os.path.exists(ROOMS_FILE) or not os.path.exists(BOOKINGS_FILE):
+        reset_data.writeDemoData(ROOMS_FILE, BOOKINGS_FILE, getEasternToday())
 
 HOTEL_NAME = "Suite 3260"
 PROPERTY_CODE = "S32"

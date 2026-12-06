@@ -104,7 +104,7 @@ All guests are made up and every phone number is a fake 555 number. The sample d
 - two weekend stays the week after
 - room 303 out of order
 
-Arrivals, departures, and check-in rules use the computer's real date, so the data is built around the day you run the reset script. To start over after practicing the demo:
+Every date in the sample data is counted from today, so the demo tells the same story whatever day it is. Locally, running the reset script brings `data/` up to today's date, and it also starts over after practicing the demo:
 
 ```
 python reset_data.py
@@ -255,10 +255,10 @@ vercel --prod   # production deploy
 
 How the deployed site differs from running it locally:
 
-- **Data lives in `/tmp`.** Vercel's file system is read-only except for `/tmp`. When the site starts on Vercel (the `VERCEL` environment variable is set), `app.py` copies `data/rooms.txt` and `data/bookings.txt` to `/tmp` and reads and writes the copies. Locally the site keeps using `data/`.
-- **Data resets.** `/tmp` is cleared whenever Vercel starts a fresh server, so bookings made on the live site go back to the starting data after a while. Two visitors can also land on different servers with different copies. The footer shows "Demo mode: data resets periodically." on Vercel only.
+- **Data lives in `/tmp`.** Vercel's file system is read-only except for `/tmp`. When the site starts on Vercel (the `VERCEL` environment variable is set) and `/tmp` has no data yet, `app.py` writes fresh demo data there with `reset_data.writeDemoData()`, counted from today, and then reads and writes those files. Locally the site keeps using `data/`.
+- **Data resets.** `/tmp` is cleared whenever Vercel starts a fresh server, so bookings made on the live site go back to fresh demo data after a while. Two visitors can also land on different servers with different copies. The footer shows "Demo mode: data resets periodically." on Vercel only.
 - **Static files.** The CSS and JavaScript are in `public/static/`, which Vercel serves straight from its CDN. Locally, Flask serves the same folder at `/static`.
-- **Dates.** The demo data uses fixed dates. Run `python reset_data.py` and push before a demo so the live site starts from today's date. Vercel's servers use UTC, so the business date can roll over a few hours before midnight Eastern.
+- **Time zone.** Vercel's servers run on UTC. On Vercel the business date comes from US Eastern time (`America/New_York`) instead, so the date changes at midnight in Atlanta. The `tzdata` package in `requirements.txt` provides the time zone data.
 
 ## How to run
 
