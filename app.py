@@ -238,6 +238,132 @@ def dashboard():
     )
 
 
+# ---------------------------------------------------------------
+# Reservation lists: Arrivals, In-House, Departures, All
+# ---------------------------------------------------------------
+
+def renderReservations(view, title, indexes, searchText=""):
+    rooms, bookings = loadData()
+    return render_template(
+        "reservations.html",
+        active=view,
+        view=view,
+        title=title,
+        rows=buildRows(rooms, bookings, indexes),
+        searchText=searchText,
+    )
+
+
+@app.route("/arrivals")
+def arrivals():
+    rooms, bookings = loadData()
+    indexes = HotelFunctions.getArrivals(bookings, HotelFunctions.getToday())
+    return renderReservations("arrivals", "Arrivals", indexes)
+
+
+@app.route("/in-house")
+def inHouse():
+    rooms, bookings = loadData()
+    indexes = sorted(HotelFunctions.getInHouse(bookings), key=lambda i: bookings[i][2])
+    return renderReservations("inhouse", "In-House", indexes)
+
+
+@app.route("/departures")
+def departures():
+    rooms, bookings = loadData()
+    indexes = HotelFunctions.getDepartures(bookings, HotelFunctions.getToday())
+    return renderReservations("departures", "Departures", indexes)
+
+
+@app.route("/reservations")
+def reservations():
+    # Also used by the search box in the top bar (name, room, or confirmation number)
+    rooms, bookings = loadData()
+    searchText = request.args.get("q", "").strip()
+    indexes = HotelFunctions.findBookings(bookings, searchText)
+    # Newest arrivals first
+    indexes = sorted(indexes, key=lambda i: bookings[i][3], reverse=True)
+    return renderReservations("reservations", "Reservations", indexes, searchText)
+
+
+@app.route("/reservations/<int:index>/checkin", methods=["POST"])
+def checkInPage(index):
+    rooms, bookings = loadData()
+    booking = getBookingOr404(bookings, index)
+
+    error = HotelFunctions.checkInGuest(rooms, bookings, index, HotelFunctions.getToday())
+    if error != "":
+        flash(error, "error")
+    else:
+        saveData(rooms, bookings)
+        flash(booking[0] + " checked in to room " + booking[2] + " ("
+              + HotelFunctions.getConfirmationNumber(bookings, index) + ").", "success")
+    return backTo("arrivals")
+
+
+@app.route("/reservations/<int:index>/checkout", methods=["GET", "POST"])
+def checkOutPage(index):
+    rooms, bookings = loadData()
+    booking = getBookingOr404(bookings, index)
+
+    if request.method == "GET":
+        if booking[5] != "yes":
+            flash(booking[0] + " is not checked in.", "error")
+            return redirect(url_for("reservations"))
+        # Show the folio so the desk can review it before checking out
+        return renderFolio(rooms, bookings, index, "draft")
+
+    # POST: work out the charges while the room still counts as occupied,
+    # then check out, then draw the page (so the nav counts are up to date)
+    folio = getFolioValues(rooms, bookings, index)
+    error = HotelFunctions.checkOutGuest(rooms, bookings, index)
+    if error != "":
+        flash(error, "error")
+        return redirect(url_for("reservations"))
+    saveData(rooms, bookings)
+    return render_template("folio.html", active="reservations", mode="settled", **folio)
+
+
+@app.route("/reservations/<int:index>/folio")
+def folioPage(index):
+    # Reprint the folio for a stay that is already finished
+    rooms, bookings = loadData()
+    booking = getBookingOr404(bookings, index)
+    if booking[5] != "out":
+        flash(booking[0] + " hasn't checked out yet.", "error")
+        return redirect(url_for("reservations"))
+    return renderFolio(rooms, bookings, index, "copy")
+
+
+def getFolioValues(rooms, bookings, index):
+    # Everything the folio page shows for one booking
+    booking = bookings[index]
+    roomIndex = HotelFunctions.findRoom(rooms, booking[2])
+    room = None
+    if roomIndex != -1:
+        room = list(rooms[roomIndex])
+    charges = HotelFunctions.getBookingCharges(rooms, bookings, index)
+    return {
+        "booking": list(booking),
+        "room": room,
+        "index": index,
+        "confirmation": HotelFunctions.getConfirmationNumber(bookings, index),
+        "bill": HotelFunctions.getBookingBill(rooms, bookings, index),
+        "charges": charges,
+        "adjustments": HotelFunctions.summarizeCharges(charges),
+    }
+
+
+def renderFolio(rooms, bookings, index, mode):
+    # mode is "draft" (before check-out) or "copy" (reprint after check-out).
+    # Check-out starts from In-House; a reprint is looked up in Reservations.
+    folio = getFolioValues(rooms, bookings, index)
+    navItem = "reservations"
+    if mode == "draft":
+        navItem = "inhouse"
+    return render_template("folio.html", active=navItem, mode=mode, **folio)
+
+
 @app.errorhandler(404)
 def notFound(error):
     return render_template("notfound.html", active=""), 404

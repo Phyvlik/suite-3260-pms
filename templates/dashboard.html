@@ -47,4 +47,22 @@
 {% if occupancy > busyPercent %}
   <div class="alert alert-info">Occupancy is over {{ busyPercent }}%. New rate quotes include the {{ surchargePercent }}% high-demand adjustment.</div>
 {% endif %}
+
+<div class="grid-2 dash-lists">
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Arrivals <span class="count">{{ arrivalRows | length }}</span></h2>
+      <a class="link" href="{{ url_for('arrivals') }}">Open list</a>
+    </header>
+    {{ ui.reservationTable(arrivalRows, url_for('dashboard'), "No arrivals left for today.", False) }}
+  </section>
+
+  <section class="panel">
+    <header class="panel-head">
+      <h2>Departures <span class="count">{{ departureRows | length }}</span></h2>
+      <a class="link" href="{{ url_for('departures') }}">Open list</a>
+    </header>
+    {{ ui.reservationTable(departureRows, url_for('dashboard'), "No departures left for today.", False) }}
+  </section>
+</div>
 {% endblock %}

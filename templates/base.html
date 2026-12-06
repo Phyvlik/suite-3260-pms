@@ -21,12 +21,23 @@
       <strong>{{ today | shortdate }}, {{ today[0:4] }}</strong>
     </div>
 
+    <form class="tb-search" method="get" action="{{ url_for('reservations') }}" role="search">
+      <label class="visually-hidden" for="global-search">Search reservations</label>
+      <input id="global-search" type="search" name="q" autocomplete="off"
+             value="{{ searchText if searchText is defined else '' }}"
+             placeholder="Guest, room, or conf # (S32-10482)">
+    </form>
+
     <span class="tb-user" title="Logged in as Vivek Patel">{{ userInitials }}</span>
   </header>
 
   <div class="shell">
     <nav class="sidenav" aria-label="Main">
       <a href="{{ url_for('dashboard') }}" class="{{ 'is-active' if active == 'dashboard' }}">Dashboard</a>
+      <a href="{{ url_for('arrivals') }}" class="{{ 'is-active' if active == 'arrivals' }}">Arrivals <span class="count">{{ navArrivals }}</span></a>
+      <a href="{{ url_for('inHouse') }}" class="{{ 'is-active' if active == 'inhouse' }}">In-House <span class="count">{{ navInHouse }}</span></a>
+      <a href="{{ url_for('departures') }}" class="{{ 'is-active' if active == 'departures' }}">Departures <span class="count">{{ navDepartures }}</span></a>
+      <a href="{{ url_for('reservations') }}" class="{{ 'is-active' if active == 'reservations' }}">Reservations</a>
     </nav>
 
     <main class="main">

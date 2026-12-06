@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui with context %}
+{# reservations.html: Arrivals, In-House, Departures, and the full reservation search #}
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>{{ title }}</h1>
+  <span class="page-sub">
+    {% if view == 'arrivals' %}Due in {{ today | shortdate }}, not checked in yet
+    {% elif view == 'departures' %}Due out {{ today | shortdate }}, not checked out yet
+    {% elif view == 'inhouse' %}Guests checked in right now
+    {% else %}Search by guest name, room number, or confirmation number{% endif %}
+  </span>
+</div>
+
+<nav class="tabs" aria-label="Reservation lists">
+  <a href="{{ url_for('arrivals') }}" class="{{ 'is-active' if view == 'arrivals' }}">Arrivals <span class="count">{{ navArrivals }}</span></a>
+  <a href="{{ url_for('inHouse') }}" class="{{ 'is-active' if view == 'inhouse' }}">In-House <span class="count">{{ navInHouse }}</span></a>
+  <a href="{{ url_for('departures') }}" class="{{ 'is-active' if view == 'departures' }}">Departures <span class="count">{{ navDepartures }}</span></a>
+  <a href="{{ url_for('reservations') }}" class="{{ 'is-active' if view == 'reservations' }}">All reservations</a>
+</nav>
+
+{% if view == 'reservations' %}
+  <form class="toolbar" method="get" action="{{ url_for('reservations') }}">
+    <label class="visually-hidden" for="q">Search</label>
+    <input id="q" type="search" name="q" value="{{ searchText }}" placeholder="Name, room, or S32-10482">
+    <button class="btn" type="submit">Search</button>
+    {% if searchText %}
+      <a class="link" href="{{ url_for('reservations') }}">Clear</a>
+      <span class="muted">{{ rows | length }} result{{ 's' if rows | length != 1 }} for "{{ searchText }}"</span>
+    {% endif %}
+  </form>
+{% endif %}
+
+<section class="panel">
+  {{ ui.reservationTable(rows, request.full_path, "No reservations to show.") }}
+</section>
+{% endblock %}

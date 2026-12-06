@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{# folio.html: the guest folio (the bill), used three ways:               #}
+{#   mode "draft"   - before check-out, with a Check out button           #}
+{#   mode "settled" - right after check-out                               #}
+{#   mode "copy"    - reprinted later                                     #}
+{# charges comes from HotelFunctions.getNightlyCharges:                   #}
+{#   one row per night: [night, baseRate, reason, rateCharged]            #}
+{# adjustments comes from summarizeCharges: [baseTotal, weekendExtra, demandExtra] #}
+{# bill comes from quoteStay: [..., subtotal (5), tax (6), total (7)]     #}
+{% block title %}Folio {{ confirmation }}{% endblock %}
+
+{% block content %}
+<div class="page-head no-print">
+  <h1>{% if mode == 'draft' %}Check-out{% else %}Folio{% endif %}</h1>
+  <span class="page-sub">{{ confirmation }} · {{ booking[0] }} · Room {{ booking[2] }}</span>
+  <div class="page-actions">
+    <button class="btn btn-sm" type="button" onclick="window.print()">Print folio</button>
+  </div>
+</div>
+
+{% if mode == 'settled' %}
+  <div class="alert alert-success no-print" role="status">
+    {{ booking[0] }} checked out. Folio settled. Room {{ booking[2] }} is now VD (vacant dirty).
+  </div>
+{% elif mode == 'copy' %}
+  <div class="alert alert-info no-print">Reprint of a closed folio. Amounts are recalculated at today's rates.</div>
+{% endif %}
+
+<article class="receipt">
+  <header class="receipt-head">
+    <div>
+      <div class="receipt-hotel">{{ hotelName }}</div>
+      <div>14 Linden Row, Atlanta, GA 30303</div>
+      <div>(404) 555-0190</div>
+    </div>
+    <div class="receipt-title">
+      <div class="receipt-doc">Guest Folio</div>
+      <div>Folio / Conf # <span class="mono strong">{{ confirmation }}</span></div>
+      <div>Printed {{ today | mdy }}</div>
+      <div>Status <span class="strong">{{ 'Open' if mode == 'draft' else 'Settled' }}</span></div>
+    </div>
+  </header>
+
+  <dl class="receipt-info">
+    <div><dt>Guest</dt><dd>{{ booking[0] }}</dd></div>
+    <div><dt>Phone</dt><dd>{{ booking[1] | phone }}</dd></div>
+    <div><dt>Room</dt><dd>{{ booking[2] }}{% if room %} · {{ room[1] }}{% endif %}</dd></div>
+    <div><dt>Base rate</dt><dd>{% if room %}{{ room[2] | money }}{% endif %}</dd></div>
+    <div><dt>Arrival</dt><dd>{{ booking[3] | mdy }}</dd></div>
+    <div><dt>Departure</dt><dd>{{ booking[4] | mdy }}</dd></div>
+    <div><dt>Nights</dt><dd>{{ bill[0] }}</dd></div>
+    <div><dt>Clerk</dt><dd>{{ userInitials }}</dd></div>
+  </dl>
+
+  <table class="receipt-lines">
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Description</th>
+        <th scope="col" class="num">Charges</th>
+        <th scope="col" class="num">Credits</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for charge in charges %}
+        <tr>
+          <td>{{ charge[0] | mdy }}</td>
+          <td>Room charge · Rm {{ booking[2] }}</td>
+          <td class="num">{{ charge[1] | money }}</td>
+          <td class="num"></td>
+        </tr>
+        {% if charge[2] %}
+          <tr class="receipt-adj">
+            <td>{{ charge[0] | mdy }}</td>
+            <td>{{ charge[2] }} rate adjustment +{{ surchargePercent }}%</td>
+            <td class="num">{{ (charge[3] - charge[1]) | money }}</td>
+            <td class="num"></td>
+          </tr>
+        {% endif %}
+      {% endfor %}
+      <tr>
+        <td>{{ booking[4] | mdy }}</td>
+        <td>Hotel occupancy tax {{ taxPercent }}%</td>
+        <td class="num">{{ bill[6] | money }}</td>
+        <td class="num"></td>
+      </tr>
+      {% if mode != 'draft' %}
+        <tr>
+          <td>{{ booking[4] | mdy }}</td>
+          <td>Payment · settled at check-out</td>
+          <td class="num"></td>
+          <td class="num">{{ bill[7] | money }}</td>
+        </tr>
+      {% endif %}
+    </tbody>
+  </table>
+
+  <table class="receipt-totals">
+    <tr><td>Room charges</td><td class="num">{{ adjustments[0] | money }}</td></tr>
+    <tr><td>Weekend adjustments</td><td class="num">{{ adjustments[1] | money }}</td></tr>
+    <tr><td>High-demand adjustments</td><td class="num">{{ adjustments[2] | money }}</td></tr>
+    <tr><td>Tax</td><td class="num">{{ bill[6] | money }}</td></tr>
+    <tr class="receipt-sum"><td>Total charges</td><td class="num">{{ bill[7] | money }}</td></tr>
+    <tr><td>Total credits</td><td class="num">{{ (bill[7] if mode != 'draft' else 0) | money }}</td></tr>
+    <tr class="receipt-balance"><td>Balance due</td><td class="num">{{ (bill[7] if mode == 'draft' else 0) | money }}</td></tr>
+  </table>
+
+  <footer class="receipt-foot">
+    <p>Fri/Sat nights, and nights when the hotel is over {{ busyPercent }}% booked, are charged {{ surchargePercent }}% above the base rate. The adjustment is applied once per night.</p>
+    <div class="receipt-sign">
+      <span>Guest signature</span>
+      <span class="receipt-line"></span>
+    </div>
+    <p>Thank you for staying at {{ hotelName }}.</p>
+  </footer>
+</article>
+
+{% if mode == 'draft' %}
+  <form method="post" action="{{ url_for('checkOutPage', index=index) }}" class="form-actions no-print">
+    <button class="btn btn-primary" type="submit">Check out and settle {{ bill[7] | money }}</button>
+    <a class="link" href="{{ url_for('departures') }}">Cancel</a>
+  </form>
+{% endif %}
+{% endblock %}
