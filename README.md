@@ -225,6 +225,12 @@ These are marked in the code with `# Extra skill: outside class`:
 
 ## Screenshots
 
+### Terminal menu (Main.py)
+
+The Phase 1 terminal program: a numbered menu built only with concepts from class.
+
+![Terminal menu (Main.py)](screenshots/10-terminal-menu.png)
+
 ### Dashboard
 
 Tonight's occupancy, ADR, and RevPAR, today's arrivals and departures with Check in and Check out buttons, room status counts, and the 30-night forecast charts.
