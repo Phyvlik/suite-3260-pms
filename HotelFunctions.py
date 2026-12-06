@@ -136,6 +136,14 @@ def findRoom(rooms, roomNum):
 # Room status codes
 # ---------------------------------------------------------------
 
+def isOccupiedStatus(status):
+    # OC and OD both mean a guest is in the room
+    if status == "OC" or status == "OD":
+        return True
+    else:
+        return False
+
+
 def countSellableRooms(rooms):
     # Every room except the ones that are out of order
     count = 0
@@ -357,6 +365,16 @@ def quoteStay(room, rooms, bookings, checkIn, checkOut):
     return [nights, regularNights, regularRate, adjustedNights, adjustedRate, subtotal, tax, total]
 
 
+def getBookingBill(rooms, bookings, index):
+    # Returns the quoteStay list for an existing booking.
+    # Guests are billed for the nights they booked.
+    booking = bookings[index]
+    roomIndex = findRoom(rooms, booking[2])
+    if roomIndex == -1:
+        return [0, 0, 0, 0, 0, 0, 0, 0]
+    return quoteStay(rooms[roomIndex], rooms, bookings, booking[3], booking[4])
+
+
 def printQuote(quote):
     # Prints a bill made by quoteStay in a neat format
     print("  Nights:", quote[0])
@@ -423,6 +441,24 @@ def summarizeCharges(charges):
         elif charge[2] == "Weekend":
             weekendExtra = weekendExtra + extra
     return [round(baseTotal, 2), round(weekendExtra, 2), round(demandExtra, 2)]
+
+
+def getBookingCharges(rooms, bookings, index):
+    # Returns the nightly charges for an existing booking
+    booking = bookings[index]
+    roomIndex = findRoom(rooms, booking[2])
+    if roomIndex == -1:
+        return []
+    return getNightlyCharges(rooms[roomIndex], rooms, bookings, booking[3], booking[4])
+
+
+def printCharges(charges):
+    # Prints one line per night for the terminal invoice
+    for charge in charges:
+        line = "  " + charge[0] + "  " + money(charge[3]).rjust(9)
+        if charge[2] != "":
+            line = line + "  (" + charge[2] + " +15%)"
+        print(line)
 
 
 # ---------------------------------------------------------------
@@ -583,5 +619,117 @@ def searchGuest(bookings):
         printBookings(bookings, matches)
         for i in matches:
             print("  " + bookings[i][0] + " - phone " + bookings[i][1])
+
+
+# ---------------------------------------------------------------
+# Check in and check out
+# ---------------------------------------------------------------
+
+def checkInGuest(rooms, bookings, index, today):
+    # Checks a guest in. Returns "" if it worked, or an error message.
+    booking = bookings[index]
+
+    if booking[5] == "yes":
+        return booking[0] + " is already checked in."
+    if booking[5] == "out":
+        return booking[0] + "'s stay is already finished."
+    if today < booking[3]:
+        return booking[0] + "'s reservation starts on " + formatDate(booking[3]) + ", so they can't check in yet."
+    if today >= booking[4]:
+        return booking[0] + "'s check-out date (" + formatDate(booking[4]) + ") has already passed."
+
+    roomIndex = findRoom(rooms, booking[2])
+    if roomIndex == -1:
+        return "Room " + booking[2] + " doesn't exist."
+    status = rooms[roomIndex][3]
+    if isOccupiedStatus(status):
+        return "Room " + booking[2] + " is still occupied (" + status + ")."
+    if status == "VD":
+        return "Room " + booking[2] + " is vacant dirty (VD). Housekeeping must clean it first."
+    if status == "OOO":
+        return "Room " + booking[2] + " is out of order (OOO). Move the guest to another room."
+
+    # The room is VC or INS, so the guest can go in
+    booking[5] = "yes"
+    rooms[roomIndex][3] = "OC"
+    return ""
+
+
+def checkOutGuest(rooms, bookings, index):
+    # Checks a guest out. Returns "" if it worked, or an error message.
+    # Get the bill with getBookingBill BEFORE calling this.
+    booking = bookings[index]
+
+    if booking[5] != "yes":
+        return booking[0] + " is not checked in."
+
+    booking[5] = "out"
+    roomIndex = findRoom(rooms, booking[2])
+    if roomIndex != -1:
+        # The room needs cleaning after a guest leaves: vacant dirty
+        rooms[roomIndex][3] = "VD"
+    return ""
+
+
+def checkIn(rooms, bookings):
+    # Terminal version of check-in
+    print("\n--- Check In ---")
+    searchText = input("Guest name or room number: ")
+
+    # Only reservations that have not checked in yet
+    waiting = []
+    for i in findBookings(bookings, searchText):
+        if bookings[i][5] == "no":
+            waiting.append(i)
+
+    if len(waiting) == 0:
+        print("No reservations waiting to check in match that search.")
+        return
+
+    index = chooseBooking(bookings, waiting)
+    if index == -1:
+        return
+
+    error = checkInGuest(rooms, bookings, index, getToday())
+    if error != "":
+        print("Could not check in: " + error)
+    else:
+        print(bookings[index][0] + " is checked in to room " + bookings[index][2] + ".")
+
+
+def checkOut(rooms, bookings):
+    # Terminal version of check-out, prints the final bill
+    print("\n--- Check Out ---")
+    searchText = input("Guest name or room number: ")
+
+    # Only guests who are in the hotel now
+    staying = []
+    for i in findBookings(bookings, searchText):
+        if bookings[i][5] == "yes":
+            staying.append(i)
+
+    if len(staying) == 0:
+        print("No checked-in guests match that search.")
+        return
+
+    index = chooseBooking(bookings, staying)
+    if index == -1:
+        return
+
+    # Work out the bill while the room still counts as occupied
+    bill = getBookingBill(rooms, bookings, index)
+    charges = getBookingCharges(rooms, bookings, index)
+    error = checkOutGuest(rooms, bookings, index)
+    if error != "":
+        print("Could not check out: " + error)
+        return
+
+    booking = bookings[index]
+    print("\nInvoice " + getConfirmationNumber(bookings, index))
+    print("Guest: " + booking[0] + ", room " + booking[2])
+    print("Stay:  " + booking[3] + " to " + booking[4])
+    printCharges(charges)
+    printQuote(bill)
+    print("Room " + booking[2] + " is now VD (vacant dirty) for housekeeping.")
 
 
