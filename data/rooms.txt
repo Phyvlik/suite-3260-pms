@@ -1,0 +1,12 @@
+101,Single,109.00,VC
+102,Single,109.00,OC
+103,Double,149.00,VC
+104,Double,149.00,INS
+201,Single,115.00,VD
+202,Double,155.00,VD
+203,Double,155.00,INS
+204,Suite,249.00,OD
+301,Double,165.00,VC
+302,Suite,279.00,VC
+303,Suite,279.00,OOO
+304,Suite,299.00,OC
